@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Roles · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header" style="display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+  <div>
+    <h1>Roles &amp; permissions</h1>
+    <p>What each kind of staff member can see and do. Permissions are enforced on the server, not just hidden in the menu.</p>
+  </div>
+  {% if can_manage %}<a href="{% url 'role_create' %}" class="btn-primary">+ Create custom role</a>{% endif %}
+</div>
+
+<div class="panel">
+  <div class="table-scroll">
+    <table class="data-table dense">
+      <thead><tr><th class="cell-wrap">Role</th><th class="cell-wrap">Description</th><th>Permissions</th><th>Staff</th><th>Status</th><th class="col-end"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+        {% for r in roles %}
+        <tr>
+          <td class="cell-wrap"><b>{{ r.name }}</b>{% if r.is_system %} <span class="muted" style="font-size:12px;">(built-in{% if r.admin_level %}, protected{% endif %})</span>{% endif %}</td>
+          <td class="cell-wrap">{{ r.description|default:"—" }}</td>
+          <td>{% if r.admin_level %}All ({{ total_perms }}){% else %}{{ r.perm_total }} of {{ total_perms }}{% endif %}</td>
+          <td>{{ r.member_count }}</td>
+          <td><span class="status-pill {% if r.is_active %}status-approved{% else %}status-rejected{% endif %}">{% if r.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+          <td class="row-actions col-end">
+            <a class="link" href="{% url 'role_edit' r.pk %}">{% if can_manage and not r.admin_level %}Edit{% else %}View{% endif %}</a>
+            {% if can_manage and not r.admin_level %}
+            <form method="post" action="{% url 'role_toggle' r.pk %}" style="display:inline;">{% csrf_token %}
+              <button type="submit" class="link" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;">{% if r.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>
+            {% if not r.is_system and not r.member_count %}
+            <form method="post" action="{% url 'role_delete' r.pk %}" class="js-confirm" style="display:inline;"
+                  data-confirm-title="Delete role?" data-confirm-message="Delete the role {{ r.name }}? This cannot be undone." data-confirm-label="Delete">{% csrf_token %}
+              <button type="submit" class="link action-danger" style="background:none;border:none;padding:0;cursor:pointer;font:inherit;">Delete</button></form>
+            {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include "partials/pagination.html" %}
+  </div>
+</div>
+{% endblock %}

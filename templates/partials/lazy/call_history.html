@@ -1,0 +1,41 @@
+{% load ui smartcalls %}
+<form class="call-history-filters" method="get" data-lazy-filter>
+  <label>From<input type="date" name="date_from" value="{{ filters.date_from }}"></label>
+  <label>To<input type="date" name="date_to" value="{{ filters.date_to }}"></label>
+  {% if show_staff %}<label>Staff<select name="staff"><option value="">All</option>{% for pk, name in staff_choices %}<option value="{{ pk }}" {% if filters.staff == pk|stringformat:"s" %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Direction<select name="direction"><option value="">All</option>{% for k, l in directions %}<option value="{{ k }}" {% if filters.direction == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Status<select name="status"><option value="">All</option>{% for k, l in statuses %}<option value="{{ k }}" {% if filters.status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Summary<select name="summary"><option value="">Any</option><option value="yes" {% if filters.summary == 'yes' %}selected{% endif %}>Has summary</option><option value="no" {% if filters.summary == 'no' %}selected{% endif %}>No summary</option></select></label>
+  <label>Recording<select name="recording"><option value="">Any</option><option value="yes" {% if filters.recording == 'yes' %}selected{% endif %}>Has recording</option><option value="no" {% if filters.recording == 'no' %}selected{% endif %}>No recording</option></select></label>
+  <button class="btn-secondary btn-sm">Apply</button>
+</form>
+{% for c in cards %}{% with call=c.call %}
+<article class="call-card">
+  <div class="call-card-head">
+    {% if call.direction == 'incoming' %}{% icon "phone-incoming" %}{% else %}{% icon "phone-outgoing" %}{% endif %}
+    <strong>{{ c.name }}</strong>
+    <span class="mono">{{ call.phone_number }}</span>
+    <span class="badge {% if call.status == 'answered' %}ok{% elif call.status == 'missed' or call.status == 'rejected' %}bad{% else %}warn{% endif %}">{{ call.get_direction_display }} · {{ call.get_status_display }}</span>
+  </div>
+  <div class="call-card-meta">{{ call.started_at|date:"d/m/Y, h:i A" }} · {{ call.duration_seconds|duration_label }} · {{ c.staff_name }}</div>
+  {% if c.ins and c.ins.followup_purpose or c.ins and c.ins.followup_due_date %}<div class="call-card-meta">Follow-up: {% if c.ins.followup_due_date %}{{ c.ins.followup_due_date|date:"d/m/Y" }}{% if c.ins.followup_due_time %} {{ c.ins.followup_due_time|time:"h:i A" }}{% endif %}{% endif %}{% if c.ins.followup_purpose %} — {{ c.ins.followup_purpose }}{% endif %}</div>{% endif %}
+  {% if c.summary %}<div class="call-summary"><span class="ai-label">{% if c.summary.origin == 'ai' %}{% icon "sparkles" %} AI-generated summary{% else %}Written by staff{% endif %}{% if c.summary.is_edited and c.summary.origin == 'ai' %} · corrected by staff{% endif %}</span><div>{{ c.summary.display_text|linebreaksbr }}</div></div>
+  {% elif c.ins and c.ins.ai_status == 'pending' or c.ins and c.ins.ai_status == 'processing' %}<div class="call-card-meta">AI summary is being prepared.</div>
+  {% elif c.ins and c.ins.ai_status == 'failed' %}<div class="call-card-meta">AI summary could not be generated.</div>
+  {% else %}<div class="call-card-meta">No summary — there is no recording or transcript of this conversation.</div>{% endif %}
+  {% if c.ins and c.ins.next_action %}<div class="call-card-meta"><strong>Next action:</strong> {{ c.ins.next_action }}</div>{% endif %}
+  {% if c.recordings %}{% for r in c.recordings %}<audio controls preload="none" src="{% url 'call_recording_audio' r.pk %}"></audio>
+    <div class="call-card-meta"><a class="link" href="{% url 'call_recording_audio' r.pk %}?download=1">Download</a>{% if c.has_transcript %} · <a class="link" href="{% url 'call_transcript' call.pk %}?next={{ next_url|urlencode }}">Transcript</a>{% endif %}
+      <form method="post" action="{% url 'call_recording_delete' r.pk %}" style="display:inline" data-confirm-native="Delete this recording permanently?">{% csrf_token %}<input type="hidden" name="next" value="{{ request.META.HTTP_REFERER }}"><button class="btn-secondary btn-sm" style="margin-left:6px;">Delete recording</button></form></div>{% endfor %}
+  {% elif c.recording_exists %}<div class="call-card-meta">A recording exists; only the staff member who made the call and administrators can play it.</div>
+  {% else %}<div class="call-card-meta">Recording: not available</div>{% endif %}
+  {% if c.can_complete_followup %}<form method="post" action="{% url 'followup_complete' c.followup_kind c.followup_target_id %}" style="margin-top:8px;">{% csrf_token %}<button class="btn-secondary btn-sm">Mark follow-up done</button></form>{% endif %}
+  {% if c.can_edit %}<details><summary>{% if c.summary %}Correct summary / notes{% else %}Add summary / notes{% endif %}</summary>
+    <form method="post" action="{% url 'call_summary_edit' call.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.META.HTTP_REFERER }}">
+      <div class="field-group"><label>Summary{% if c.summary and c.summary.origin == 'ai' %} (the original AI text is kept; clear this box to restore it){% endif %}</label><textarea name="summary_text" rows="3" maxlength="2000">{{ c.summary.edited_text|default:"" }}</textarea></div>
+      <div class="field-group"><label>Call notes</label><textarea name="call_notes" rows="2" maxlength="4000">{{ c.ins.call_notes|default:"" }}</textarea></div>
+      <div class="field-group"><label>Next action</label><input type="text" name="next_action" maxlength="500" value="{{ c.ins.next_action|default:'' }}"></div>
+      <button class="btn-primary btn-sm">Save</button></form></details>{% endif %}
+</article>{% endwith %}{% empty %}
+<div class="panel-body"><span class="muted">{% if any_filter %}No calls match these filters.{% else %}No calls synced for this record yet.{% endif %}</span></div>{% endfor %}
+{% include "partials/lazy_pager.html" %}

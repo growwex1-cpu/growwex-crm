@@ -1,0 +1,49 @@
+/* Workspace switcher shared by the CRM, Platform and Engage AI headers. Desktop: dropdown. Phone: bottom sheet. */
+.ws,.ws-panel,.ws-backdrop{--ws-bg:#fff;--ws-fg:#0f1b3d;--ws-mut:#5b6785;--ws-line:#e3e8f2;--ws-hover:#f3f6fc;--ws-brand:#155bd7;--ws-soft:rgba(29,107,243,.1)}
+[data-theme="dark"] .ws,[data-theme="dark"] .ws-panel{--ws-bg:#141b2d;--ws-fg:#eef2fb;--ws-mut:#a5b0c9;--ws-line:#2b3550;--ws-hover:#1d2740;--ws-brand:#7fb0ff;--ws-soft:rgba(127,176,255,.16)}
+.ws{flex:none}
+.ws-panel *,.ws-trigger{box-sizing:border-box}
+.ws-trigger{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-bg);color:var(--ws-fg);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ws-trigger:hover{background:var(--ws-hover)}
+.ws-icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ws-caret{width:14px;height:14px;transition:transform .16s}
+.ws-trigger[aria-expanded=true] .ws-caret{transform:rotate(180deg)}
+.ws [hidden],.ws-panel[hidden],.ws-backdrop[hidden]{display:none !important}
+.ws-panel{position:fixed;z-index:901;width:320px;max-width:calc(100vw - 16px);overflow-y:auto;overscroll-behavior:contain;padding:8px;background:var(--ws-bg);color:var(--ws-fg);border:1px solid var(--ws-line);border-radius:14px;box-shadow:0 12px 36px rgba(11,20,48,.18);opacity:0;transform:translateY(-4px);transition:opacity .16s,transform .16s}
+.ws-panel.is-open{opacity:1;transform:none}
+.ws-head{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-size:13px;color:var(--ws-mut)}
+.ws-close{display:none;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--ws-fg);font-size:26px;cursor:pointer}
+.ws-panel ul{list-style:none;margin:0;padding:0}
+.ws-item{border:1px solid transparent;border-radius:12px;margin-top:4px}
+.ws-item.is-active{border-color:var(--ws-brand);background:var(--ws-soft)}
+.ws-go,.ws-panel a.ws-go{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 10px;border-radius:10px;color:var(--ws-fg);text-decoration:none}
+a.ws-go:hover{background:var(--ws-hover);color:var(--ws-fg);text-decoration:none}
+.ws-go.is-off{opacity:.65}
+.ws-badge{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:9px;background:var(--ws-soft);color:var(--ws-brand)}
+.ws-text{flex:1;min-width:0;line-height:1.35}
+.ws-text small{display:block;color:var(--ws-mut);font-size:12px}
+.ws-now{font-size:11px;font-weight:700;color:var(--ws-brand)}
+.ws-more summary{min-height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 58px;font-size:13px;color:var(--ws-mut);cursor:pointer;list-style:none}
+.ws-more summary::-webkit-details-marker{display:none}
+.ws-more summary::after{content:"+";font-weight:700}
+.ws-more[open] summary::after{content:"\2212"}
+.ws-panel .ws-more ul{padding:0 6px 8px 48px}
+.ws-more a,.ws-panel .ws-more a{display:flex;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;color:var(--ws-fg);font-size:14px;text-decoration:none}
+.ws-more a:hover,.ws-more a[aria-current=page]{background:var(--ws-hover);color:var(--ws-brand);text-decoration:none}
+.ws-trigger:focus-visible,.ws-panel :is(a,button,summary):focus-visible{outline:3px solid #3b82f6;outline-offset:1px}
+.ws-panel:focus{outline:none}
+.ws-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ws-backdrop{display:none}
+@media (max-width:767px){
+  .ws-trigger{padding:0 8px;gap:2px;min-width:44px;justify-content:center}
+  .ws-name{display:none}
+  .ws-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:900;background:rgba(11,20,48,.5)}
+  .ws-panel{left:0 !important;right:0;top:auto !important;bottom:0;width:100%;max-width:none;max-height:85vh !important;max-height:85dvh !important;border-radius:18px 18px 0 0;padding:8px 12px calc(16px + env(safe-area-inset-bottom,0px));opacity:1;transform:translateY(100%);transition:transform .22s ease-out}
+  .ws-panel.is-open{transform:none}
+  .ws-head{position:sticky;top:-8px;z-index:1;background:var(--ws-bg);font-size:16px;color:var(--ws-fg)}
+  .ws-close{display:block}
+  .ws-panel .ws-more summary,.ws-panel .ws-more a{min-height:44px}
+}
+@media (max-width:399px){.topbar .topbar-brand{display:none}}
+@media (prefers-reduced-motion:reduce){.ws-panel,.ws-caret{transition:none !important}}
+@media print{.ws,.ws-panel,.ws-backdrop{display:none !important}}

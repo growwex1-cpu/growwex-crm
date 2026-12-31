@@ -1,0 +1,20 @@
+{% extends "auth/auth_base.html" %}
+{% load static %}
+{% block title %}Confirm it's you · {{ BRAND.product }}{% endblock %}
+{% block auth_content %}
+<div class="auth-heading"><h1>Confirm it's you</h1><p>This action needs your password and a second factor again.</p></div>
+<form method="post" novalidate data-auth-form>
+  {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  <div class="field-group"><label for="{{ form.password.id_for_label }}">Password</label>{{ form.password }}</div>
+  {% if totp %}<div class="field-group"><label for="{{ form.code.id_for_label }}">Authenticator code</label>{{ form.code }}</div>
+  <button type="submit" class="btn-primary auth-submit" data-submit><span class="auth-submit-label">Confirm</span><span class="auth-spinner" aria-hidden="true"></span></button>{% endif %}
+</form>
+{% if has_passkey %}
+<div data-passkey="auth" data-purpose="reauth" data-password-from="#{{ form.password.id_for_label }}" data-options="{{ u.passkey_auth_options }}" data-verify="{{ u.passkey_auth_verify }}" data-next="{{ next }}">
+  {% csrf_token %}
+  <button class="btn-primary auth-submit" type="button" data-passkey-go><span class="auth-submit-label">Confirm with passkey</span><span class="auth-spinner" aria-hidden="true"></span></button>
+  <p class="alert alert-error" role="alert" data-passkey-error hidden></p>
+</div>
+{% endif %}
+{% endblock %}
+{% block auth_scripts %}<script src="{% static 'js/webauthn.js' %}" defer></script>{% endblock %}

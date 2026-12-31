@@ -1,0 +1,62 @@
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+db.sqlite3
+.env
+staticfiles/
+media/
+# MCP and private configuration
+.mcp.json
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Database files and backups
+*.sqlite3
+*.db
+*.sql
+*.dump
+*.bak
+
+# Credentials and certificates
+*credentials*.json
+*service-account*.json
+*.pem
+*.key
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Local environments
+venv/
+.venv/
+env/
+
+# Django generated files
+staticfiles/
+media/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# customer files written at runtime
+import_uploads/
+media/
+
+# Allow reviewed tenancy database verification scripts
+!docs/tenancy/sql/
+!docs/tenancy/sql/*.sql

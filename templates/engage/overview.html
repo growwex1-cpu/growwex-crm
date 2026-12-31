@@ -1,0 +1,91 @@
+{% extends "engage/base_engage.html" %}
+{% load ui %}
+{% block page_actions %}
+{% for a in quick_actions %}{% if a.label == 'Manage contacts (CRM)' and a.url %}<a class="eg-btn eg-btn-primary" href="{{ a.url }}">{% icon 'contact-round' 'eg-icon' %}Manage contacts</a>{% endif %}{% endfor %}
+<a class="eg-btn eg-btn-secondary" href="{% url 'engage:design_system' %}">{% icon 'layers' 'eg-icon' %}Design system</a>
+{% endblock %}
+{% block content %}
+<div class="eg-stack">
+
+  <div class="eg-alert" role="note">{% icon 'info' 'eg-icon' %}
+    <span>Only real data is shown. Contacts and audience segments come from your CRM. WhatsApp, email and automation figures appear here when those modules are released; until then they are marked <strong>Coming soon</strong>.</span>
+  </div>
+
+  {# ---- date range ---- #}
+  <section class="eg-filterbar eg-range" aria-label="Date range">
+    <nav class="eg-range-presets" aria-label="Quick ranges">
+      {% for p in presets %}<a class="eg-range-link" href="?range={{ p.key }}"{% if p.active %} aria-current="true"{% endif %}>{{ p.label }}</a>{% endfor %}
+    </nav>
+    <form class="eg-range-custom" method="get" action="">
+      <input type="hidden" name="range" value="custom">
+      <div class="eg-field"><label class="eg-label" for="rg-start">From</label><input class="eg-input" type="date" id="rg-start" name="start" value="{{ range.start.isoformat }}" required></div>
+      <div class="eg-field"><label class="eg-label" for="rg-end">To</label><input class="eg-input" type="date" id="rg-end" name="end" value="{{ range.end.isoformat }}" required></div>
+      <button class="eg-btn {% if custom_active %}eg-btn-primary{% else %}eg-btn-secondary{% endif %}" type="submit">Apply</button>
+    </form>
+    <p class="eg-faint eg-range-label">Showing: <strong>{{ range.label }}</strong></p>
+    {% if range.notice %}<p class="eg-alert eg-alert-warning" role="status" style="width:100%">{{ range.notice }}</p>{% endif %}
+  </section>
+
+  {# ---- KPI bento ---- #}
+  <section aria-labelledby="dash-kpis"><h2 class="eg-sr" id="dash-kpis">Key figures</h2>
+    <div class="eg-kpi-grid">{% for k in kpis %}{% include "engage/partials/dash_kpi.html" with k=k %}{% endfor %}</div>
+  </section>
+
+  {# ---- main row: audience chart + recent activity ---- #}
+  <div class="eg-bento">
+    <div class="eg-span-8">{% include "engage/partials/dash_chart.html" with c=charts.0 %}</div>
+    <section class="eg-card eg-span-4" aria-labelledby="dash-activity">
+      <div class="eg-card-head"><h2 id="dash-activity">Recent activity</h2></div>
+      {% if activity %}
+      <ul class="eg-activity">
+        {% for a in activity %}
+        <li>
+          <span class="eg-module-icon" aria-hidden="true">{% icon a.icon 'eg-icon' %}</span>
+          <div class="eg-activity-text"><p>{{ a.description }}</p><p class="eg-faint">{{ a.when_label }}{% if a.actor %} &middot; {{ a.actor }}{% endif %}</p></div>
+          {% if a.status %}<span class="eg-badge eg-badge-{{ a.tone }}">{{ a.status }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif activity_restricted %}
+      <div class="eg-card-body"><div class="eg-chart-empty"><span class="eg-empty-icon" aria-hidden="true">{% icon 'inbox' 'eg-icon' %}</span><p>Activity from modules you can access will appear here.</p></div></div>
+      {% else %}
+      <div class="eg-card-body"><div class="eg-chart-empty"><span class="eg-empty-icon" aria-hidden="true">{% icon 'inbox' 'eg-icon' %}</span><p>No activity yet. Campaign, message and workflow events will appear here once those modules are released.</p></div></div>
+      {% endif %}
+      {% if activity_failed %}<p class="eg-alert eg-alert-warning" style="margin:0 16px 16px" role="status">Some activity sources are temporarily unavailable.</p>{% endif %}
+    </section>
+  </div>
+
+  {# ---- other charts (not connected yet) ---- #}
+  <section aria-labelledby="dash-more-charts"><h2 class="eg-section-title" id="dash-more-charts">{% icon 'chart-line' 'eg-icon' %}Channel analytics</h2>
+    <div class="eg-grid eg-grid-3">{% for c in charts %}{% if not forloop.first %}{% include "engage/partials/dash_chart.html" with c=c %}{% endif %}{% endfor %}</div>
+  </section>
+
+  {# ---- quick actions ---- #}
+  <section aria-labelledby="dash-actions"><h2 class="eg-section-title" id="dash-actions">{% icon 'zap' 'eg-icon' %}Quick actions</h2>
+    <div class="eg-actions">
+      {% for a in quick_actions %}
+        {% if a.url %}<a class="eg-card eg-action" href="{{ a.url }}"><span class="eg-module-icon" aria-hidden="true">{% icon a.icon 'eg-icon' %}</span><span class="eg-action-label">{{ a.label }}</span></a>
+        {% else %}<div class="eg-card eg-action is-disabled" aria-disabled="true"><span class="eg-module-icon" aria-hidden="true">{% icon a.icon 'eg-icon' %}</span><span class="eg-action-label">{{ a.label }}<span class="eg-badge eg-badge-{% if a.state == 'restricted' %}info{% else %}plain{% endif %}">{% if a.state == 'restricted' %}Restricted{% else %}Coming soon{% endif %}</span></span></div>{% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ---- module overview ---- #}
+  {% for section in module_sections %}
+  <section aria-labelledby="sec-{{ forloop.counter }}">
+    <h2 class="eg-section-title" id="sec-{{ forloop.counter }}">{% icon section.icon 'eg-icon' %}{{ section.label }}</h2>
+    <div class="eg-grid eg-grid-3">
+      {% for m in section.modules %}
+      {% if m.url %}<a class="eg-card eg-module-card" href="{{ m.url }}">{% else %}<div class="eg-card eg-module-card is-disabled">{% endif %}
+        <div class="eg-module-card-top"><span class="eg-module-icon" aria-hidden="true">{% icon m.icon 'eg-icon' %}</span>
+          {% if m.state == 'available' %}<span class="eg-badge eg-badge-success">Available</span>{% elif m.state == 'restricted' %}<span class="eg-badge eg-badge-info">Restricted</span>{% else %}<span class="eg-badge eg-badge-plain">Coming soon</span>{% endif %}
+        </div>
+        <h3>{{ m.label }}</h3>
+        <p class="eg-muted" style="font-size:14px">{{ m.summary }}</p>
+      {% if m.url %}</a>{% else %}</div>{% endif %}
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

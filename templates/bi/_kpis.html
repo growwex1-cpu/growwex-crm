@@ -1,0 +1,14 @@
+<section class="bi-kpis" aria-label="Key metrics">
+  {% for c in report.cards %}
+  <article class="bi-kpi {% if c.tone %}tone-{{ c.tone }}{% endif %}" data-kpi="{{ c.key }}">
+    <h3>{{ c.label }}</h3>
+    <div class="bi-kpi-value" data-kpi-value>{{ c.value }}</div>
+    <div class="bi-kpi-meta">
+      {% if c.delta != None %}<span class="bi-delta {% if c.delta > 0 %}up{% elif c.delta < 0 %}down{% endif %}" title="Versus {{ report.period.prev_label }}">{% if c.delta > 0 %}▲{% elif c.delta < 0 %}▼{% else %}•{% endif %} {{ c.delta }}%</span>
+      {% elif c.delta == None and c.spark %}<span class="bi-delta none" title="The previous period has no records to compare with">no prior data</span>{% endif %}
+      {% if c.sub %}<span class="bi-sub">{{ c.sub }}</span>{% endif %}
+    </div>
+    {% if c.spark %}<svg class="bi-spark" data-spark='{{ c.spark|join:"," }}' viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>{% endif %}
+  </article>
+  {% endfor %}
+</section>

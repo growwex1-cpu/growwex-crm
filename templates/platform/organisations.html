@@ -1,0 +1,38 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Organisations{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Organisations</h1><a class="pf-btn" href="{% url 'platform:organisation_create' %}">+ New organisation</a></div>
+<form class="pf-filters" method="get">
+  <input class="pf-input" name="q" value="{{ q }}" placeholder="Search name, ID, e-mail, contact, phone">
+  <select class="pf-input" name="status"><option value="">All statuses</option>
+    <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option><option value="suspended" {% if status == 'suspended' %}selected{% endif %}>Suspended</option><option value="archived" {% if status == 'archived' %}selected{% endif %}>Archived</option></select>
+  <select class="pf-input" name="package"><option value="">All packages</option>{% for p in packages %}<option value="{{ p.code }}" {% if pkg == p.code %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+  <input class="pf-input" name="industry" value="{{ industry }}" placeholder="Industry">
+  <select class="pf-input" name="sort"><option value="-created" {% if sort == '-created' %}selected{% endif %}>Newest first</option><option value="created" {% if sort == 'created' %}selected{% endif %}>Oldest first</option><option value="name" {% if sort == 'name' %}selected{% endif %}>Name A-Z</option><option value="-name" {% if sort == '-name' %}selected{% endif %}>Name Z-A</option><option value="-users" {% if sort == '-users' %}selected{% endif %}>Most users</option><option value="status" {% if sort == 'status' %}selected{% endif %}>Status</option></select>
+  <button class="pf-btn" type="submit">Apply</button>{% if filtered %}<a class="pf-btn ghost" href="{% url 'platform:organisations' %}">Clear</a>{% endif %}
+</form>
+{% if page %}
+<div class="pf-scroll"><table class="pf-table cards"><thead><tr><th></th><th>Organisation</th><th>ID</th><th>Contact</th><th>Industry</th><th>Registered</th><th>Status</th><th>Package</th><th>Expiry</th><th>Users</th><th></th></tr></thead><tbody>
+{% for o in page %}<tr>
+ <td data-label="">{% if o.logo %}<img class="pf-logo" src="{% url 'platform:org_logo' o.pk %}" alt="">{% else %}<span class="pf-logo ph">{{ o.name|slice:":1" }}</span>{% endif %}</td>
+ <td data-label="Organisation"><a href="{% url 'platform:organisation_detail' o.pk %}"><b>{{ o.name }}</b></a><div class="mut">{{ o.address|truncatechars:40 }}</div></td>
+ <td data-label="ID"><code>{{ o.org_code }}</code></td>
+ <td data-label="Contact">{{ o.contact_person|default:"-" }}<div class="mut">{{ o.email }} {{ o.phone }}</div></td>
+ <td data-label="Industry">{{ o.industry|default:"-" }}</td><td data-label="Registered">{{ o.created_at|date:"d M Y" }}</td>
+ <td data-label="Status"><span class="pf-badge {{ o.status }}">{{ o.get_status_display }}</span></td>
+ <td data-label="Package">{% if o.sub %}{{ o.sub.package.name }}{% else %}<span class="mut">None</span>{% endif %}</td>
+ <td data-label="Expiry">{% if o.sub and o.sub.expiry_date %}{{ o.sub.expiry_date|date:"d M Y" }}{% elif o.sub %}No expiry{% else %}-{% endif %}</td>
+ <td data-label="Users">{{ o.n_active }} <span class="mut">/ {{ o.n_users }}</span></td>
+ <td data-label="" class="pf-actions">
+   <a class="pf-btn sm ghost" href="{% url 'platform:organisation_detail' o.pk %}">View</a>
+   <a class="pf-btn sm ghost" href="{% url 'platform:organisation_edit' o.pk %}">Edit</a>
+   <a class="pf-btn sm ghost" href="{% url 'platform:organisation_users' o.pk %}">Users</a>
+   <a class="pf-btn sm ghost" href="{% url 'platform:organisation_subscription' o.pk %}">Package</a>
+   {% if o.status == 'active' %}<form method="post" action="{% url 'platform:organisation_status' o.pk 'suspend' %}" data-confirm="Suspend {{ o.name }}? Its users will be signed out of the workspace until you activate it again.">{% csrf_token %}<input type="hidden" name="next" value="{% url 'platform:organisations' %}"><button class="pf-btn sm warn">Suspend</button></form>
+   {% else %}<form method="post" action="{% url 'platform:organisation_status' o.pk 'activate' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'platform:organisations' %}"><button class="pf-btn sm">Activate</button></form>{% endif %}
+   {% if o.status != 'archived' %}<form method="post" action="{% url 'platform:organisation_status' o.pk 'archive' %}" data-confirm="Archive {{ o.name }}? Nothing is deleted; users lose access and you can restore it later.">{% csrf_token %}<input type="hidden" name="next" value="{% url 'platform:organisations' %}"><button class="pf-btn sm danger">Archive</button></form>{% endif %}
+ </td></tr>{% endfor %}
+</tbody></table></div>{% include "platform/_pager.html" %}
+{% elif filtered %}<p class="pf-empty">No organisations match these filters. <a href="{% url 'platform:organisations' %}">Clear filters</a></p>
+{% else %}<p class="pf-empty">No organisations yet. <a href="{% url 'platform:organisation_create' %}">Create the first one</a>.</p>{% endif %}
+{% endblock %}

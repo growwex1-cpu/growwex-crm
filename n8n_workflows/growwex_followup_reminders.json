@@ -1,0 +1,202 @@
+{
+  "name": "Growwex - Follow-up Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9,15 * * *"
+            }
+          ]
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000001",
+      "name": "Schedule 09:00 and 15:00 IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://CHANGE-ME.example.com/api/automation/followups-due/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000002",
+      "name": "Get Due Follow-ups",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE",
+          "name": "Growwex CRM API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');\nconst data = $input.first().json;\nif (!data || data.ok !== true) throw new Error('followups-due returned an error: ' + JSON.stringify(data).slice(0, 300));\nconst rows = (items) => items.map((i) => `<tr><td style=\"padding:8px;border-bottom:1px solid #eee;\">${esc(i.lead_id)}</td><td style=\"padding:8px;border-bottom:1px solid #eee;\">${esc(i.name)}</td><td style=\"padding:8px;border-bottom:1px solid #eee;\">${esc(i.requirement)}</td><td style=\"padding:8px;border-bottom:1px solid #eee;\">${esc(i.status)}</td><td style=\"padding:8px;border-bottom:1px solid #eee;${i.overdue ? 'color:#b91c1c;font-weight:bold;' : ''}\">${esc(i.due_date)}${i.due_time ? ' ' + esc(i.due_time) : ''}${i.overdue ? ' (overdue)' : ''}</td></tr>`).join('');\nreturn (data.staff || []).map((s) => ({ json: {\n  ack_key: s.ack_key, kind: s.kind, email: s.email,\n  subject: `Follow-ups due today: ${s.total} lead${s.total === 1 ? '' : 's'}`,\n  html: `<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:680px;margin:0 auto;color:#222;\"><p>Hello ${esc(s.name)},</p><p>You have <strong>${s.total}</strong> follow-up${s.total === 1 ? '' : 's'} due today or overdue.</p><table style=\"width:100%;border-collapse:collapse;font-size:14px;\"><tr style=\"background:#f3f4f6;text-align:left;\"><th style=\"padding:8px;\">Lead</th><th style=\"padding:8px;\">Name</th><th style=\"padding:8px;\">Requirement</th><th style=\"padding:8px;\">Status</th><th style=\"padding:8px;\">Due</th></tr>${rows(s.items)}</table>${s.total > s.shown ? `<p>+ ${s.total - s.shown} more in the CRM.</p>` : ''}<p style=\"font-size:12px;color:#6b7280;\">Open the CRM to update each lead. Sent automatically.</p></div>`\n} }));"
+      },
+      "id": "c3000001-0000-4000-8000-000000000003",
+      "name": "Build Reminder E-mails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000004",
+      "name": "Send Reminder (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        200
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "rrrpFZKN3TuAAzdC",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://CHANGE-ME.example.com/api/automation/ack/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ack_key: $('Build Reminder E-mails').item.json.ack_key, kind: $('Build Reminder E-mails').item.json.kind }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000005",
+      "name": "Mark Reminder Sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE",
+          "name": "Growwex CRM API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Not acknowledged => the next schedule run offers this staff member again. Nothing is lost, nothing is sent twice.\nconsole.error('[GROWWEX] follow-up reminder e-mail failed for ' + $('Build Reminder E-mails').item.json.ack_key);\nreturn $input.all();"
+      },
+      "id": "c3000001-0000-4000-8000-000000000006",
+      "name": "Reminder Failed (will retry at next run)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule 09:00 and 15:00 IST": {
+      "main": [
+        [
+          {
+            "node": "Get Due Follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Due Follow-ups": {
+      "main": [
+        [
+          {
+            "node": "Build Reminder E-mails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Reminder E-mails": {
+      "main": [
+        [
+          {
+            "node": "Send Reminder (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Reminder (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Mark Reminder Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reminder Failed (will retry at next run)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

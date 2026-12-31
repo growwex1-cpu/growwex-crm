@@ -1,0 +1,30 @@
+{% extends "auth/auth_base.html" %}
+{% load static ui %}
+{% block title %}Verify it's you · {{ BRAND.product }}{% endblock %}
+{% block auth_content %}
+<div class="auth-heading"><h1>Two-step verification</h1><p>{% if use_recovery %}Enter one of your single-use recovery codes.{% elif show_code %}Enter the 6-digit code from your authenticator app.{% else %}Choose how to verify it's you.{% endif %}</p></div>
+{% if has_passkey and not use_recovery and not show_code %}
+<div data-passkey="auth" data-options="{{ u.passkey_auth_options }}" data-verify="{{ u.passkey_auth_verify }}" data-next="{{ next }}">
+  {% csrf_token %}
+  <button class="btn-primary auth-submit" type="button" data-passkey-go><span class="auth-submit-label">Continue with Passkey</span><span class="auth-spinner" aria-hidden="true"></span></button>
+  <p class="alert alert-error" role="alert" data-passkey-error hidden></p>
+  <p class="auth-note"><span>Your device may ask for fingerprint, face or PIN.</span></p>
+</div>
+{% endif %}
+{% if show_code or use_recovery %}
+<form method="post" novalidate data-auth-form>
+  {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  {% if use_recovery %}<input type="hidden" name="use_recovery" value="1">{% endif %}
+  <div class="field-group"><label for="{{ form.code.id_for_label }}">{% if use_recovery %}Recovery code{% else %}Authenticator code{% endif %}</label>{{ form.code }}</div>
+  <button type="submit" class="btn-primary auth-submit" data-submit><span class="auth-submit-label">Verify</span><span class="auth-spinner" aria-hidden="true"></span></button>
+</form>
+{% endif %}
+<nav class="auth-options" aria-label="Other verification methods">
+  {% if totp and not show_code %}<a class="auth-option" href="?method=totp{% if next %}&amp;next={{ next|urlencode }}{% endif %}"><span class="auth-option-icon">{% icon 'phone-call' %}</span><span><b>Use Authenticator App</b><small>6-digit code</small></span></a>{% endif %}
+  {% if has_passkey and show_code or has_passkey and use_recovery %}<a class="auth-option" href="?method=passkey{% if next %}&amp;next={{ next|urlencode }}{% endif %}"><span class="auth-option-icon">{% icon 'shield-check' %}</span><span><b>Use a Passkey</b><small>Fingerprint, face, PIN or security key</small></span></a>{% endif %}
+  {% if not use_recovery %}<a class="auth-option" href="?recovery=1{% if next %}&amp;next={{ next|urlencode }}{% endif %}"><span class="auth-option-icon">{% icon 'list-checks' %}</span><span><b>Use Recovery Code</b><small>If you lost your device</small></span></a>{% elif totp and show_code %}{% endif %}
+  {% if use_recovery and not totp and not has_passkey %}<p>No other method is available on this server.</p>{% endif %}
+</nav>
+<form method="post" action="{{ u.mfa_logout }}" class="auth-back">{% csrf_token %}<button class="btn-link" type="submit">Sign out</button></form>
+{% endblock %}
+{% block auth_scripts %}<script src="{% static 'js/webauthn.js' %}" defer></script>{% endblock %}

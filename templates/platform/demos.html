@@ -1,0 +1,16 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Demo Requests{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Demo Requests</h1></div>
+<p>Pending {{ counts.pending }} · Approved {{ counts.approved }} · Rejected {{ counts.rejected }}</p>
+<form class="pf-filters" method="get"><input class="pf-input" name="q" value="{{ q }}" placeholder="Search">
+<select class="pf-input" name="status"><option value="">All</option><option value="pending" {% if status == "pending" %}selected{% endif %}>New / pending</option><option value="approved" {% if status == "approved" %}selected{% endif %}>Approved</option><option value="rejected" {% if status == "rejected" %}selected{% endif %}>Rejected</option></select>
+<button class="pf-btn">Apply</button></form>
+{% for d in page %}<section style="border:1px solid #8884;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere">
+<b>{{ d.company }}</b> · {{ d.ref }} · {{ d.get_status_display }}<br>{{ d.full_name }} · {{ d.mobile }} · {{ d.email }}
+<details><summary>View details</summary><p>{{ d.created_at }} · {{ d.city }} · {{ d.category }} · {{ d.employees }} employees · {{ d.monthly_leads }} leads/month</p><p>{{ d.requirements }}</p><p>{{ d.message }}</p>{% if d.reason %}<p>Rejected: {{ d.reason }}</p>{% endif %}</details>
+{% if d.status == "pending" %}<form method="post" action="{% url 'platform:demo_decide' d.pk 'approve' %}">{% csrf_token %}<button class="pf-btn">Approve</button></form>
+<form method="post" action="{% url 'platform:demo_decide' d.pk 'reject' %}">{% csrf_token %}<input class="pf-input" name="reason" required maxlength="240" placeholder="Rejection reason"><button class="pf-btn ghost">Reject</button></form>{% endif %}
+</section>{% empty %}<p class="pf-empty">No requests.</p>{% endfor %}
+{% with qs="status="|add:status %}{% include "platform/_pager.html" %}{% endwith %}
+{% endblock %}

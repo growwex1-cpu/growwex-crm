@@ -1,0 +1,71 @@
+
+[Structure] growwex_auth_email.json, growwex_error_notifier.json, growwex_followup_reminders.json, growwex_sync_health.json, kota_money_lead_sync.updated.json
+  PASS  growwex_auth_email.json: valid, unique node names + ids
+  PASS  growwex_auth_email.json: every connection points at an existing node
+  PASS  growwex_auth_email.json: every active node is reachable from a trigger
+  PASS  growwex_auth_email.json: no node left on a CHANGE-ME placeholder that is not documented
+  PASS  growwex_error_notifier.json: valid, unique node names + ids
+  PASS  growwex_error_notifier.json: every connection points at an existing node
+  PASS  growwex_error_notifier.json: every active node is reachable from a trigger
+  PASS  growwex_error_notifier.json: no node left on a CHANGE-ME placeholder that is not documented
+  PASS  growwex_followup_reminders.json: valid, unique node names + ids
+  PASS  growwex_followup_reminders.json: every connection points at an existing node
+  PASS  growwex_followup_reminders.json: every active node is reachable from a trigger
+  PASS  growwex_followup_reminders.json: no node left on a CHANGE-ME placeholder that is not documented
+  PASS  growwex_sync_health.json: valid, unique node names + ids
+  PASS  growwex_sync_health.json: every connection points at an existing node
+  PASS  growwex_sync_health.json: every active node is reachable from a trigger
+  PASS  growwex_sync_health.json: no node left on a CHANGE-ME placeholder that is not documented
+  PASS  kota_money_lead_sync.updated.json: valid, unique node names + ids
+  PASS  kota_money_lead_sync.updated.json: every connection points at an existing node
+  PASS  kota_money_lead_sync.updated.json: every active node is reachable from a trigger
+  PASS  kota_money_lead_sync.updated.json: no node left on a CHANGE-ME placeholder that is not documented
+
+[Lead sync] Normalize Payload / Prepare / Dedupe / Build Response
+  PASS  new payload: tab, amount aliases and sheet_row carried through
+  PASS  legacy payload (old Django, no sheet_tab/sheet_row) still works -> Loans tab + renamed columns
+  PASS  sheet tab name is sanitised (illegal Google Sheets characters)
+  PASS  previous tab equal to the new tab is dropped (nothing to move)
+  PASS  previous tab different -> kept so the old row is removed
+  PASS  formula injection neutralised (= @ +x -x) but real numbers / phones stay
+  PASS  missing Lead ID fails loudly (Django retries)
+  PASS  sheet_row is capped and values are bounded
+  PASS  is_new_lead inference unchanged (created => true, others => false)
+  PASS  Prepare Sheet Row outputs exactly the header->value row
+  PASS  Notification Dedupe: first time notify=true, after a successful send the same lead is suppressed
+  PASS  Notification is NOT remembered when both channels failed (so a retry can still notify)
+  PASS  non-new lead: response ok, no notification, nothing remembered
+  PASS  moved lead reports moved_from
+
+[Lead sync] wiring + preservation of the original
+  PASS  flow order: Webhook > Normalize > Prepare > Sheet > Moved? ; Moved? true > purge, false > colour
+  PASS  purge failure (node error OR ok:false) stops the run so Django retries
+  PASS  Sheets node: dynamic tab, auto-map, still matches on Lead ID, retries kept
+  PASS  colour + purge calls carry the tab; colour still sends lead id + status
+  PASS  WhatsApp + Gmail use Amount / Calling On The Behalf Of / Category (no Loan Amount / Bank Calling left)
+  PASS  Gmail interpolations are HTML-escaped
+  PASS  ORIGINAL preserved: credentials, webhook path, Apps Script URL, retry/onError settings on every original node
+
+[Auth e-mail] signature, link allow-list, replay, escaping
+  PASS  cross-language HMAC vector equals the Python implementation
+  PASS  valid signed password-reset request builds the e-mail
+  PASS  verification + password-changed events build their own e-mail
+  PASS  tampered recipient is rejected (signature covers who gets the link)
+  PASS  tampered link is rejected
+  PASS  link to another host is refused even with a valid signature
+  PASS  missing / wrong signature rejected
+  PASS  stale timestamp rejected (replay of an old capture)
+  PASS  same request_id twice -> second is a duplicate and is NOT mailed again
+  PASS  bad recipient / unknown event / bad body rejected
+  PASS  name is HTML-escaped in the e-mail
+  PASS  unconfigured workflow refuses to send (placeholders)
+  PASS  auth workflow keeps no execution data (links are secrets) and answers 502 on mail failure
+
+[Automations] reminders, sync health, error notifier
+  PASS  reminder e-mails: one per staff, escaped, overdue flagged, ack_key carried
+  PASS  reminders: nothing due -> no items (workflow ends quietly); API error -> throws (n8n marks failed)
+  PASS  reminders: ack happens only after a successful send; failure branch does not ack
+  PASS  sync health alert e-mail built + escaped; ack only after send
+  PASS  error notifier: formats once, suppresses the same error for 15 minutes
+
+59 passed, 0 failed

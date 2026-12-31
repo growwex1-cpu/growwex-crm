@@ -1,0 +1,23 @@
+{% extends "auth/auth_base.html" %}
+{% load static ui %}
+{% block title %}Sign in · {{ BRAND.product }}{% endblock %}
+{% block meta %}<meta name="description" content="Sign in to your Growwex CRM workspace.">
+{% url 'login' as path %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ path }}">
+<meta property="og:type" content="website"><meta property="og:title" content="Sign in to Growwex"><meta property="og:description" content="Sign in to your Growwex CRM workspace.">{% endblock %}
+{% block auth_content %}
+<div class="auth-heading"><h1>Welcome back</h1><p>Sign in to manage your leads and follow-ups.</p></div>
+{% if form.non_field_errors %}<div class="alert alert-error auth-alert" id="login-form-error" role="alert">{% icon 'circle-alert' %}<span>{{ form.non_field_errors|striptags }}</span></div>{% endif %}
+<form method="post" novalidate data-auth-form{% if form.errors %} class="has-errors"{% endif %}>
+  {% csrf_token %}
+  {% include "auth/_field.html" with field=form.username label="Email / Username" error_id="login-username-error" %}
+  {% include "auth/_field.html" with field=form.password error_id="login-password-error" %}
+  <div class="field-row-inline">
+    <label class="checkbox-row" for="{{ form.remember_me.id_for_label }}">{{ form.remember_me }}<span>Remember me</span></label>
+    <a href="{% url 'password_reset' %}" class="link">Forgot password?</a>
+  </div>
+  <button type="submit" class="btn-primary auth-submit" data-submit><span class="auth-submit-label">Sign In</span><span class="auth-spinner" aria-hidden="true"></span></button>
+</form>
+<div class="auth-divider"><span>New to Growwex?</span></div>
+<a class="btn-secondary auth-cta" href="{% url 'request_demo' %}">Request a Demo</a>
+<p class="auth-note">{% icon 'shield-check' %}<span>Administrator accounts are protected with two-step verification.</span></p>
+{% endblock %}

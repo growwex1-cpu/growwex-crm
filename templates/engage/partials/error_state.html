@@ -1,0 +1,8 @@
+{% load ui %}{# include with: title, text, [retry_url] #}
+<div class="eg-error-state" role="alert">
+  {% icon 'circle-alert' 'eg-icon' %}
+  <div><strong>{{ title|default:"Something went wrong" }}</strong>
+    {% if text %}<p style="margin-top:4px">{{ text }}</p>{% endif %}
+    {% if retry_url %}<p style="margin-top:10px"><a class="eg-btn eg-btn-secondary eg-btn-sm" href="{{ retry_url }}">Try again</a></p>{% endif %}
+  </div>
+</div>

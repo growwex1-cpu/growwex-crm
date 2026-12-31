@@ -1,0 +1,47 @@
+{% extends "auth/auth_base.html" %}
+{% load static ui %}
+{% block title %}Request a Demo · {{ BRAND.product }}{% endblock %}
+{% block meta %}<meta name="description" content="Request a demo of Growwex CRM: lead pipeline, document checklists, follow-up reminders and call activity.">
+{% url 'request_demo' as path %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ path }}">
+<meta property="og:type" content="website"><meta property="og:title" content="Request a Growwex demo"><meta property="og:description" content="Request a demo of Growwex CRM: lead pipeline, document checklists, follow-up reminders and call activity.">{% endblock %}
+{% block shell_class %}is-wide{% endblock %}
+{% block auth_aside %}
+<h2>See Growwex with your own workflow</h2>
+<ul>
+  <li><span class="auth-benefit-icon">{% icon 'funnel' %}</span><span>One pipeline for every lead, so your team knows the next step</span></li>
+  <li><span class="auth-benefit-icon">{% icon 'list-checks' %}</span><span>Pending documents visible at a glance</span></li>
+  <li><span class="auth-benefit-icon">{% icon 'calendar-clock' %}</span><span>Follow-up reminders for missed opportunities</span></li>
+  <li><span class="auth-benefit-icon">{% icon 'phone-call' %}</span><span>Call activity from your team's phones</span></li>
+</ul>
+{% endblock %}
+{% block auth_content %}
+{% if done %}
+<div class="auth-success" role="status">
+  <span class="auth-success-icon">{% icon 'shield-check' %}</span>
+  <h1>Request received</h1>
+  <p>Your request ID is <b>{{ done.ref }}</b>.</p>
+  <ol class="auth-steps"><li>Our team reviews your details.</li><li>We contact you on the mobile number or email you gave.</li><li>If approved, you get a link to set your password and start a 7-day trial.</li></ol>
+  <a class="btn-secondary auth-cta" href="{% url 'login' %}">Back to sign in</a>
+</div>
+{% else %}
+<div class="auth-heading"><h1>Request a demo</h1><p>Tell us about your business. We review every request before creating any account.</p></div>
+{% if form.non_field_errors %}<div class="alert alert-error auth-alert" role="alert">{% icon 'circle-alert' %}<span>{{ form.non_field_errors|striptags }}</span></div>{% endif %}
+{% if form.errors and not form.non_field_errors %}<div class="alert alert-error auth-alert" role="alert">{% icon 'circle-alert' %}<span>Please correct the highlighted fields.</span></div>{% endif %}
+<form method="post" data-auth-form>
+  {% csrf_token %}
+  <fieldset><legend>About you</legend><div class="auth-grid">
+    {% include "auth/_field.html" with field=form.full_name mark=True %}{% include "auth/_field.html" with field=form.company mark=True %}{% include "auth/_field.html" with field=form.email mark=True %}{% include "auth/_field.html" with field=form.mobile mark=True hint="10-digit Indian mobile number" %}
+  </div></fieldset>
+  <fieldset><legend>Your business</legend><div class="auth-grid">
+    {% include "auth/_field.html" with field=form.city mark=True %}{% include "auth/_field.html" with field=form.category mark=True %}{% include "auth/_field.html" with field=form.employees mark=True %}{% include "auth/_field.html" with field=form.monthly_leads mark=True %}
+  </div></fieldset>
+  <fieldset><legend>What you need</legend>
+    {% include "auth/_field.html" with field=form.requirements mark=True %}{% include "auth/_field.html" with field=form.message mark=True %}
+  </fieldset>
+  <div class="auth-hp" aria-hidden="true">{{ form.website }}</div>
+  <button type="submit" class="btn-primary auth-submit" data-submit><span class="auth-submit-label">Submit request</span><span class="auth-spinner" aria-hidden="true"></span></button>
+  <p class="auth-note"><span>Fields marked * are required. Submitting does not create an account.</span></p>
+</form>
+<p class="auth-back"><a class="link" href="{% url 'login' %}">Back to sign in</a></p>
+{% endif %}
+{% endblock %}

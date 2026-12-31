@@ -1,0 +1,124 @@
+{% extends "engage/base_engage.html" %}
+{% load ui %}
+{% block content %}
+<div class="eg-stack">
+
+<section class="eg-card" aria-labelledby="ds-tokens"><div class="eg-card-head"><h2 id="ds-tokens">Colour tokens</h2><span class="eg-faint">Switch theme from the header to compare</span></div>
+  <div class="eg-card-body"><div class="eg-swatch-row">
+    <div class="eg-swatch"><i style="background:var(--eg-brand)"></i>--eg-brand</div>
+    <div class="eg-swatch"><i style="background:var(--eg-brand-soft)"></i>--eg-brand-soft</div>
+    <div class="eg-swatch"><i style="background:var(--eg-surface)"></i>--eg-surface</div>
+    <div class="eg-swatch"><i style="background:var(--eg-surface-2)"></i>--eg-surface-2</div>
+    <div class="eg-swatch"><i style="background:var(--eg-border-strong)"></i>--eg-border-strong</div>
+    <div class="eg-swatch"><i style="background:var(--eg-text)"></i>--eg-text</div>
+    <div class="eg-swatch"><i style="background:var(--eg-text-2)"></i>--eg-text-2</div>
+    <div class="eg-swatch"><i style="background:var(--eg-danger)"></i>--eg-danger</div>
+    <div class="eg-swatch"><i style="background:var(--eg-chart-1)"></i>--eg-chart-1</div>
+    <div class="eg-swatch"><i style="background:var(--eg-chart-2)"></i>--eg-chart-2</div>
+    <div class="eg-swatch"><i style="background:var(--eg-chart-3)"></i>--eg-chart-3</div>
+    <div class="eg-swatch"><i style="background:var(--eg-chart-4)"></i>--eg-chart-4</div>
+    <div class="eg-swatch"><i style="background:var(--eg-chart-5)"></i>--eg-chart-5</div>
+  </div></div>
+</section>
+
+<section class="eg-card" aria-labelledby="ds-buttons"><div class="eg-card-head"><h2 id="ds-buttons">Buttons</h2><span class="eg-faint">Flat colours. No gradients.</span></div>
+  <div class="eg-card-body eg-stack" style="gap:16px">
+    <div class="eg-row"><button class="eg-btn eg-btn-primary" type="button">Primary</button><button class="eg-btn eg-btn-secondary" type="button">Secondary</button><button class="eg-btn eg-btn-ghost" type="button">Ghost</button><button class="eg-btn eg-btn-danger" type="button">Danger</button></div>
+    <div class="eg-row"><button class="eg-btn eg-btn-primary eg-btn-sm" type="button">Small</button><button class="eg-btn eg-btn-primary" type="button">Default</button><button class="eg-btn eg-btn-primary eg-btn-lg" type="button">Large</button><button class="eg-btn eg-btn-primary" type="button" disabled>Disabled</button><button class="eg-btn eg-btn-secondary" type="button" disabled>Disabled</button></div>
+    <div class="eg-row"><button class="eg-icon-btn" type="button" aria-label="Add" data-tip="Add">{% icon 'plus' 'eg-icon' %}</button><button class="eg-icon-btn" type="button" aria-label="Edit" data-tip="Edit">{% icon 'pencil' 'eg-icon' %}</button><button class="eg-icon-btn" type="button" aria-label="Delete" data-tip="Delete">{% icon 'trash-2' 'eg-icon' %}</button><span class="eg-faint">Icon buttons with tooltips (hover or focus)</span></div>
+  </div>
+</section>
+
+<section class="eg-card" aria-labelledby="ds-forms"><div class="eg-card-head"><h2 id="ds-forms">Inputs, search and filter bar</h2></div>
+  <div class="eg-card-body eg-stack" style="gap:16px">
+    <div class="eg-filterbar" role="search" style="margin:0">
+      <div class="eg-search"><label class="eg-sr" for="ds-q">Search</label>{% icon 'search' 'eg-icon' %}<input id="ds-q" class="eg-input" type="search" placeholder="Search"></div>
+      <label class="eg-sr" for="ds-f1">Status</label><select id="ds-f1" class="eg-select"><option>All statuses</option><option>Draft</option></select>
+      <div class="eg-menu" data-eg-menu><button class="eg-btn eg-btn-secondary" type="button" aria-haspopup="true" aria-expanded="false">{% icon 'funnel' 'eg-icon' %}More filters</button>
+        <div class="eg-menu-list is-left" hidden role="menu"><div class="eg-menu-heading">Sample menu</div><button class="eg-menu-item" role="menuitem" type="button">Created this week</button><button class="eg-menu-item" role="menuitem" type="button">Created this month</button><div class="eg-menu-sep"></div><button class="eg-menu-item" role="menuitem" type="button">Clear filters</button></div></div>
+    </div>
+    <div class="eg-grid eg-grid-2">
+      <div class="eg-field"><label class="eg-label" for="ds-name">Name</label><input id="ds-name" class="eg-input" type="text" placeholder="Enter a name"><span class="eg-hint">Helper text sits under the field.</span></div>
+      <div class="eg-field"><label class="eg-label" for="ds-bad">Email</label><input id="ds-bad" class="eg-input" type="email" value="not-an-email" aria-invalid="true" aria-describedby="ds-bad-e"><span class="eg-error-text" id="ds-bad-e">Enter a valid email address.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="eg-card" aria-labelledby="ds-tabs"><div class="eg-card-head"><h2 id="ds-tabs">Tabs</h2></div>
+  <div class="eg-card-body" data-eg-tabs>
+    <div class="eg-tabs" role="tablist" aria-label="Sample tabs">
+      <button class="eg-tab" role="tab" id="t1" aria-controls="p1" aria-selected="true" type="button">Overview</button>
+      <button class="eg-tab" role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1" type="button">Activity</button>
+      <button class="eg-tab" role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1" type="button">Settings</button>
+    </div>
+    <div class="eg-tabpanel" role="tabpanel" id="p1" aria-labelledby="t1" tabindex="0">Arrow keys, Home and End move between tabs.</div>
+    <div class="eg-tabpanel" role="tabpanel" id="p2" aria-labelledby="t2" tabindex="0" hidden>Second panel.</div>
+    <div class="eg-tabpanel" role="tabpanel" id="p3" aria-labelledby="t3" tabindex="0" hidden>Third panel.</div>
+  </div>
+</section>
+
+<section aria-labelledby="ds-kpi"><h2 class="eg-section-title" id="ds-kpi">KPI cards (sample values for layout only)</h2>
+  <div class="eg-grid eg-grid-4">
+    {% include "engage/partials/kpi_card.html" with label="Sample metric" value="1,234" note="Sample note" %}
+    {% include "engage/partials/kpi_card.html" with label="Sample rate" value="42.0%" note="Sample note" %}
+    {% include "engage/partials/kpi_card.html" with label="Sample count" value="56" note="Sample note" %}
+    {% include "engage/partials/kpi_card.html" with label="Sample total" value="7.8k" note="Sample note" %}
+  </div>
+</section>
+
+<section aria-labelledby="ds-table"><h2 class="eg-section-title" id="ds-table">Table, status badges and pagination (sample rows)</h2>
+  <div class="eg-table-wrap">
+    <table class="eg-table">
+      <caption class="eg-sr">Sample table</caption>
+      <thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Updated</th></tr></thead>
+      <tbody>
+        <tr><td data-label="Name">Sample item one</td><td data-label="Status">{% include "engage/partials/status_badge.html" with tone="success" text="Active" %}</td><td data-label="Owner">Sample owner</td><td data-label="Updated">Today</td></tr>
+        <tr><td data-label="Name">Sample item two</td><td data-label="Status">{% include "engage/partials/status_badge.html" with tone="warning" text="Pending" %}</td><td data-label="Owner">Sample owner</td><td data-label="Updated">Yesterday</td></tr>
+        <tr><td data-label="Name">Sample item three</td><td data-label="Status">{% include "engage/partials/status_badge.html" with tone="info" text="Scheduled" %}</td><td data-label="Owner">Sample owner</td><td data-label="Updated">Last week</td></tr>
+        <tr><td data-label="Name">Sample item four</td><td data-label="Status">{% include "engage/partials/status_badge.html" with tone="danger" text="Failed" %}</td><td data-label="Owner">Sample owner</td><td data-label="Updated">Last month</td></tr>
+        <tr><td data-label="Name">Sample item five</td><td data-label="Status">{% include "engage/partials/status_badge.html" with tone="plain" text="Draft" %}</td><td data-label="Owner">Sample owner</td><td data-label="Updated">Last month</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <nav class="eg-pagination" aria-label="Pagination"><span>Showing 1–5 of 5 sample rows</span>
+    <div class="eg-pagination-pages"><button class="eg-page-btn" type="button" disabled aria-label="Previous page">{% icon 'chevron-left' 'eg-icon' %}</button><button class="eg-page-btn" type="button" aria-current="page">1</button><button class="eg-page-btn" type="button" disabled aria-label="Next page">{% icon 'chevron-right' 'eg-icon' %}</button></div></nav>
+</section>
+
+<section class="eg-card" aria-labelledby="ds-overlays"><div class="eg-card-head"><h2 id="ds-overlays">Modal, drawer, confirmation and toasts</h2></div>
+  <div class="eg-card-body eg-row">
+    <button class="eg-btn eg-btn-secondary" type="button" data-eg-open="dlgModal">Open modal</button>
+    <button class="eg-btn eg-btn-secondary" type="button" data-eg-open="dlgDrawer">Open drawer</button>
+    <button class="eg-btn eg-btn-danger" type="button" data-eg-open="dlgConfirm">Confirmation dialog</button>
+    <button class="eg-btn eg-btn-secondary" type="button" data-eg-toast="success" data-eg-toast-text="Saved. This is a sample toast.">Success toast</button>
+    <button class="eg-btn eg-btn-secondary" type="button" data-eg-toast="error" data-eg-toast-text="Something failed. This is a sample toast.">Error toast</button>
+  </div>
+</section>
+
+<section aria-labelledby="ds-states"><h2 class="eg-section-title" id="ds-states">Empty, error and loading states</h2>
+  <div class="eg-stack" style="gap:16px">
+    {% include "engage/partials/empty_state.html" with icon_name="inbox" title="Nothing here yet" text="Empty states say what the area is for and give one clear next step." action_url="#" action_label="Primary action" %}
+    {% include "engage/partials/error_state.html" with title="We couldn't load this" text="Error states explain what happened in plain language and offer a retry." retry_url="." %}
+    <div class="eg-grid eg-grid-3" aria-busy="true" aria-label="Loading example">
+      {% include "engage/partials/skeleton_card.html" %}{% include "engage/partials/skeleton_card.html" %}{% include "engage/partials/skeleton_card.html" %}
+    </div>
+  </div>
+</section>
+
+</div>
+
+<dialog class="eg-dialog" id="dlgModal" aria-labelledby="dlgModalT">
+  <div class="eg-dialog-head"><h2 id="dlgModalT">Sample modal</h2><button class="eg-icon-btn" type="button" data-eg-close aria-label="Close">{% icon 'x' 'eg-icon' %}</button></div>
+  <div class="eg-dialog-body"><div class="eg-field"><label class="eg-label" for="dlgInput">Name</label><input class="eg-input" id="dlgInput" type="text"></div></div>
+  <div class="eg-dialog-foot"><button class="eg-btn eg-btn-secondary" type="button" data-eg-close>Cancel</button><button class="eg-btn eg-btn-primary" type="button" data-eg-close>Save</button></div>
+</dialog>
+<dialog class="eg-dialog eg-drawer" id="dlgDrawer" aria-labelledby="dlgDrawerT">
+  <div class="eg-dialog-head"><h2 id="dlgDrawerT">Sample drawer</h2><button class="eg-icon-btn" type="button" data-eg-close aria-label="Close">{% icon 'x' 'eg-icon' %}</button></div>
+  <div class="eg-dialog-body">Drawers slide in from the right on desktop and fill the screen on phones.</div>
+  <div class="eg-dialog-foot"><button class="eg-btn eg-btn-primary" type="button" data-eg-close>Done</button></div>
+</dialog>
+<dialog class="eg-dialog" id="dlgConfirm" role="alertdialog" aria-labelledby="dlgConfirmT" aria-describedby="dlgConfirmD">
+  <div class="eg-dialog-head"><h2 id="dlgConfirmT">Delete this item?</h2></div>
+  <div class="eg-dialog-body" id="dlgConfirmD">Confirmation dialogs name the action and its consequence. This one does nothing.</div>
+  <div class="eg-dialog-foot"><button class="eg-btn eg-btn-secondary" type="button" data-eg-close>Cancel</button><button class="eg-btn eg-btn-danger" type="button" data-eg-close>Delete</button></div>
+</dialog>
+{% endblock %}

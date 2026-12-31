@@ -1,0 +1,11 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Invoice customers{% endblock %}
+{% block pf_content %}
+<div class="inv-head"><h1>Customers</h1><div class="inv-actions"><a class="pf-btn ghost" href="{% url 'platform:invoices' %}">Invoices</a><a class="pf-btn" href="{% url 'platform:invoice_customer_new' %}">New customer</a></div></div>
+<form method="get" class="inv-filters"><input type="search" name="q" value="{{ q }}" placeholder="Name, email or phone" aria-label="Search customers"><button class="pf-btn" type="submit">Search</button></form>
+<div class="pf-scroll"><table class="pf-table"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th></th></tr></thead>
+<tbody>{% for c in page %}<tr><td>{{ c.code }}</td><td>{{ c.name }}</td><td>{{ c.email }}</td><td>{{ c.phone }}</td>
+<td><a href="{% url 'platform:invoices' %}?customer={{ c.pk }}">History</a> · <a href="{% url 'platform:invoice_customer_edit' c.pk %}">Edit</a></td></tr>
+{% empty %}<tr><td colspan="5">No customers yet.</td></tr>{% endfor %}</tbody></table></div>
+{% include "invoices/_pager.html" %}
+{% endblock %}

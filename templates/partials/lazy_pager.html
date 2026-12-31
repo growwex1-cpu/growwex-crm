@@ -1,0 +1,10 @@
+{% if page.paginator.num_pages > 1 %}
+<div class="pagination lazy-pager">
+  <div>Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}</div>
+  <div class="pages">
+    {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}" data-lazy-page>← Prev</a>{% else %}<a class="disabled">← Prev</a>{% endif %}
+    <span class="cur">Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?page={{ page.next_page_number }}" data-lazy-page>Next →</a>{% else %}<a class="disabled">Next →</a>{% endif %}
+  </div>
+</div>
+{% endif %}

@@ -1,0 +1,7 @@
+{% load ui %}{# include with: icon_name, title, text, [action_url, action_label] #}
+<div class="eg-empty">
+  <div class="eg-empty-icon">{% icon icon_name|default:'inbox' 'eg-icon' %}</div>
+  <h2>{{ title }}</h2>
+  {% if text %}<p>{{ text }}</p>{% endif %}
+  {% if action_url %}<a class="eg-btn eg-btn-primary" href="{{ action_url }}">{{ action_label|default:"Continue" }}</a>{% endif %}
+</div>

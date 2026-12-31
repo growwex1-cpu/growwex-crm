@@ -1,0 +1,297 @@
+{
+  "name": "Growwex - Auth E-mail (password reset & verification)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "growwex-auth-email",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "c3000001-0000-4000-8000-000000000001",
+      "name": "Auth E-mail Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE",
+          "name": "Growwex Auth E-mail Key"
+        }
+      },
+      "webhookId": "growwex-auth-email"
+    },
+    {
+      "parameters": {
+        "jsCode": "// CONFIGURE BEFORE ACTIVATING --------------------------------------------------------------------------\nconst ALLOWED_LINK_PREFIX = 'https://CHANGE-ME.example.com';   // your CRM public URL (no trailing slash). Links to anywhere else are refused.\nconst SIGNING_SECRET = 'CHANGE-ME';                              // must equal N8N_WEBHOOK_SECRET in the CRM environment\nconst REQUIRE_HMAC = true;                                       // needs the Node 'crypto' module (n8n Cloud: allowed; self-hosted: NODE_FUNCTION_ALLOW_BUILTIN=crypto)\nconst MAX_SKEW_SECONDS = 300;\nconst BRAND = 'Kota Money CRM';\n// -----------------------------------------------------------------------------------------------------------\nconst esc = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');\nconst bad = (status, error) => [{ json: { valid: false, status, error } }];\nif (ALLOWED_LINK_PREFIX.includes('CHANGE-ME') || (REQUIRE_HMAC && SIGNING_SECRET === 'CHANGE-ME')) return bad(500, 'workflow not configured');\n\nconst req = $input.first().json;\nconst h = req.headers || {};\nlet b = req.body;\nif (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }\nif (!b || typeof b !== 'object') return bad(400, 'invalid body');\n\nconst event = String(b.event || '');\nif (!['password_reset', 'verify_email', 'password_changed'].includes(event)) return bad(400, 'unknown event');\nconst to = String(b.to_email || '').trim();\nif (to.length > 254 || !/^[^\\s@<>\"',;]+@[^\\s@<>\"',;]+\\.[^\\s@<>\"',;]+$/.test(to)) return bad(400, 'invalid recipient');\nconst link = String(b.link || '');\nif (!(link === ALLOWED_LINK_PREFIX || link.startsWith(ALLOWED_LINK_PREFIX + '/'))) return bad(400, 'link not allowed');\nconst requestId = String(b.request_id || '').slice(0, 64);\nif (!requestId) return bad(400, 'missing request_id');\n\nconst ts = parseInt(h['x-growwex-timestamp'], 10);\nconst now = Math.floor(Date.now() / 1000);\nif (!Number.isFinite(ts) || Math.abs(now - ts) > MAX_SKEW_SECONDS) return bad(401, 'stale or missing timestamp');\nif (REQUIRE_HMAC) {\n  let crypto;\n  try { crypto = require('crypto'); } catch (e) { return bad(500, 'crypto module unavailable'); }\n  const message = ts + '.' + [event, requestId, to, link].join('\\n');\n  const expected = 'sha256=' + crypto.createHmac('sha256', SIGNING_SECRET).update(message).digest('hex');\n  const got = String(h['x-growwex-signature'] || '');\n  const a = Buffer.from(expected), c = Buffer.from(got);\n  if (a.length !== c.length || !crypto.timingSafeEqual(a, c)) return bad(401, 'bad signature');\n}\n\n// Replay / duplicate protection: the same request id is never mailed twice.\nconst st = $getWorkflowStaticData('global');\nst.seen = st.seen || {};\nfor (const k of Object.keys(st.seen)) if (now - st.seen[k] > 900) delete st.seen[k];\nif (st.seen[requestId]) return [{ json: { valid: true, duplicate: true, request_id: requestId } }];\nst.seen[requestId] = now;\n\nconst name = esc(String(b.name || 'there').slice(0, 80));\nconst mins = parseInt(b.expires_minutes, 10) || 30;\nconst lifetime = mins >= 120 ? Math.round(mins / 60) + ' hours' : mins + ' minutes';\nconst shell = (title, body, button) => `<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#222;\">\n<div style=\"background:#1f2937;color:#fff;padding:18px 22px;border-radius:12px 12px 0 0;font-size:20px;font-weight:bold;\">${esc(BRAND)}</div>\n<div style=\"border:1px solid #e5e7eb;border-top:none;padding:22px;border-radius:0 0 12px 12px;font-size:15px;line-height:1.6;\">\n<p style=\"margin-top:0;\">Hello ${name},</p>${body}${button}\n<p style=\"font-size:12px;color:#6b7280;margin-bottom:0;\">${esc(title)} - sent automatically, please do not reply.</p></div></div>`;\nconst btn = (label) => `<p style=\"margin:24px 0;\"><a href=\"${esc(link)}\" style=\"background:#2563eb;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;\">${esc(label)}</a></p>\n<p style=\"font-size:13px;color:#6b7280;\">Or paste this link into your browser:<br><span style=\"word-break:break-all;\">${esc(link)}</span></p>`;\n\nlet subject, html;\nif (event === 'password_reset') {\n  subject = 'Reset your ' + BRAND + ' password';\n  html = shell('Password reset', `<p>We received a request to reset your password. This link works <strong>once</strong> and expires in <strong>${lifetime}</strong>.</p>${b.initiated_by_admin ? '<p>An administrator requested this reset for you.</p>' : ''}`, btn('Choose a new password'))\n    .replace('</div></div>', '<p style=\"font-size:13px;color:#6b7280;\">If you did not ask for this, ignore this e-mail - your password stays as it is.</p></div></div>');\n} else if (event === 'verify_email') {\n  subject = 'Confirm your e-mail for ' + BRAND;\n  html = shell('E-mail verification', `<p>Please confirm that this is your e-mail address. It will be used to send you password-reset links. The link expires in <strong>${lifetime}</strong>.</p>`, btn('Confirm e-mail'));\n} else {\n  subject = 'Your ' + BRAND + ' password was changed';\n  html = shell('Security notice', `<p>Your password was just changed${b.initiated_by_admin ? ' by an administrator' : ''}. You were signed out on all devices.</p><p>If this was not expected, contact your administrator immediately.</p>`, '');\n}\nreturn [{ json: { valid: true, duplicate: false, to_email: to, subject, html, request_id: requestId, event } }];"
+      },
+      "id": "c3000001-0000-4000-8000-000000000002",
+      "name": "Validate & Build E-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c3000001-0000-4000-8000-000000000003-c",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c3000001-0000-4000-8000-000000000003",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        448,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c3000001-0000-4000-8000-000000000004-c",
+              "leftValue": "={{ $json.duplicate === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c3000001-0000-4000-8000-000000000004",
+      "name": "Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        672,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to_email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000005",
+      "name": "Send E-mail (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        200
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "rrrpFZKN3TuAAzdC",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, request_id: $('Validate & Build E-mail').first().json.request_id }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000006",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, duplicate: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000007",
+      "name": "Respond Duplicate (not re-sent)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        896,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'mail provider rejected the message' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000008",
+      "name": "Respond Send Failed (502)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error || 'rejected' }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000009",
+      "name": "Respond Rejected",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Auth E-mail Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate & Build E-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Build E-mail": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Respond Duplicate (not re-sent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send E-mail (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send E-mail (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Respond OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Send Failed (502)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "executionTimeout": 60
+  },
+  "pinData": {},
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

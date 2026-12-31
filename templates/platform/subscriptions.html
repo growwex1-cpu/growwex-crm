@@ -1,0 +1,10 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Subscriptions{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Subscriptions</h1></div>
+<form class="pf-filters" method="get"><select class="pf-input" name="status"><option value="">All statuses</option><option value="active" {% if status == 'active' %}selected{% endif %}>Active</option><option value="trial" {% if status == 'trial' %}selected{% endif %}>Trial</option><option value="expired" {% if status == 'expired' %}selected{% endif %}>Expired</option><option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>Cancelled</option></select>
+ <select class="pf-input" name="org"><option value="">All organisations</option>{% for o in orgs %}<option value="{{ o.pk }}" {% if org_id == o.pk|stringformat:"s" %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select><button class="pf-btn" type="submit">Apply</button></form>
+{% if page %}<div class="pf-scroll"><table class="pf-table cards"><thead><tr><th>Organisation</th><th>Package</th><th>Status</th><th>Start</th><th>Expiry</th><th>User limit</th><th></th></tr></thead><tbody>
+{% for s in page %}<tr><td data-label="Organisation"><a href="{% url 'platform:organisation_detail' s.organization_id %}">{{ s.organization.name }}</a></td><td data-label="Package">{{ s.package.name }}</td><td data-label="Status"><span class="pf-badge {{ s.status }}">{{ s.get_status_display }}</span>{% if s.expiry_date and s.expiry_date < today and s.status == 'active' %} <span class="pf-badge suspended">Past expiry</span>{% endif %}</td><td data-label="Start">{{ s.start_date|date:"d M Y" }}</td><td data-label="Expiry">{% if s.expiry_date %}{{ s.expiry_date|date:"d M Y" }}{% else %}-{% endif %}</td><td data-label="User limit">{{ s.user_limit }}</td><td data-label=""><a class="pf-btn sm ghost" href="{% url 'platform:organisation_subscription' s.organization_id %}">Change</a></td></tr>{% endfor %}
+</tbody></table></div>{% include "platform/_pager.html" %}{% else %}<p class="pf-empty">No subscriptions recorded.</p>{% endif %}
+{% endblock %}

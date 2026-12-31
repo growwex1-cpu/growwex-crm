@@ -1,0 +1,10 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}{{ heading }}{% endblock %}
+{% block pf_content %}
+<div class="inv-head"><h1>{{ heading }}</h1><div class="inv-actions"><a class="pf-btn ghost" href="{% url 'platform:invoices' %}">Invoices</a></div></div>
+{% if missing %}<p class="pf-card inv-warn">Still missing: {{ missing|join:", " }}. Enter only your real details.</p>{% endif %}
+<form method="post" novalidate class="pf-card inv-grid">{% csrf_token %}
+  {% for f in form %}<label>{{ f.label }}{{ f }}{% if f.errors %}<span class="pf-err">{{ f.errors|striptags }}</span>{% endif %}</label>{% endfor %}
+  <button class="pf-btn" type="submit">Save</button>
+</form>
+{% endblock %}

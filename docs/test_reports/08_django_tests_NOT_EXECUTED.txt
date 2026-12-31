@@ -1,0 +1,8 @@
+WRITTEN BUT NOT EXECUTED: Django cannot be installed in the verification sandbox (no network).
+
+crm/tests_automation_api.py: 13
+crm/tests_migrations_upgrade.py: 2
+crm/tests_password_reset.py: 30
+crm/tests_requirements_upgrade.py: 34
+crm/tests_staff_credentials.py: 24
+total: 103

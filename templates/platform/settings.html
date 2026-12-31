@@ -1,0 +1,12 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Global Settings{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Global settings</h1></div>
+<p class="mut">E-mail sending is {% if email_ready %}configured{% else %}<b>not configured</b> on this server (messages would only print to the server console){% endif %}.</p>
+<form method="post" class="pf-form">{% csrf_token %}
+{% for r in rows %}<div class="pf-field"><label>{{ r.label }}</label>
+ {% if r.key == 'default_package' %}<select class="pf-input" name="default_package">{% for p in packages %}<option value="{{ p.code }}" {% if r.value == p.code %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+ {% elif r.key == 'send_onboarding_email' %}<label class="pf-check"><input type="checkbox" name="send_onboarding_email" {% if r.value == '1' %}checked{% endif %}> Enabled</label>
+ {% else %}<input class="pf-input" name="{{ r.key }}" value="{{ r.value }}">{% endif %}</div>{% endfor %}
+<div class="pf-row"><button class="pf-btn" type="submit" data-loading="Saving…">Save settings</button></div></form>
+{% endblock %}

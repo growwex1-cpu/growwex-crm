@@ -1,0 +1,6 @@
+{% extends base_template %}
+{% load static %}
+{% block title %}Account Security · {{ BRAND.product }}{% endblock %}
+{% block pf_title %}Account Security{% endblock %}
+{% block content %}{% if base_template == "base.html" %}{% include "account/_security_body.html" %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block pf_content %}{% include "account/_security_body.html" %}{% endblock %}

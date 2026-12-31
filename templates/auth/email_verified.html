@@ -1,0 +1,14 @@
+{% extends "auth/auth_base.html" %}
+{% block title %}Verify e-mail · {{ BRAND.product }}{% endblock %}
+{% block auth_content %}
+{% if state == "confirm" %}
+<div class="auth-heading"><h1>Confirm your e-mail</h1><p>Confirm that <strong>{{ email }}</strong> is your address. It will then be used for password-reset e-mails.</p></div>
+<form method="post" novalidate>{% csrf_token %}<button type="submit" class="btn-primary">Confirm e-mail</button></form>
+{% elif state == "done" %}
+<div class="auth-heading"><h1>E-mail verified</h1><p>Thank you. This address can now be used to reset your password.</p></div>
+<a href="{% url 'login' %}" class="link">Go to sign in</a>
+{% else %}
+<div class="auth-heading"><h1>Link expired</h1><p>This verification link is invalid, has already been used, or the e-mail address has changed. Ask an administrator to send a new one.</p></div>
+<a href="{% url 'login' %}" class="link">Back to sign in</a>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+<form method="get" action="{{ export_url }}" class="bi-export" aria-label="Download reports">
+  {% for k, v in export_params.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <label class="bi-export-select">Report
+    <select name="sections">
+      <option value="all">All reports</option>
+      {% for key, title in export_sections %}<option value="{{ key }}">{{ title }}</option>{% endfor %}
+    </select>
+  </label>
+  <div class="bi-export-buttons">
+    <button type="submit" name="fmt" value="pdf" class="btn-secondary btn-sm">Download PDF</button>
+    <button type="submit" name="fmt" value="docx" class="btn-secondary btn-sm">Download Word</button>
+    <button type="submit" name="fmt" value="xlsx" class="btn-secondary btn-sm">Download Excel</button>
+    <button type="submit" name="fmt" value="csv" class="btn-secondary btn-sm">Download CSV</button>
+  </div>
+  <p class="bi-export-note">Downloads use the filters above ({{ report.period.label }}). “All reports” in CSV is a ZIP of one CSV per report.</p>
+</form>

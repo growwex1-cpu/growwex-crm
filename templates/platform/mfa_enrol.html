@@ -1,0 +1,35 @@
+{% extends "auth/auth_base.html" %}
+{% load static %}
+{% block title %}Set up two-step verification · {{ BRAND.product }}{% endblock %}
+{% block shell_class %}is-medium{% endblock %}
+{% block auth_content %}
+<div class="auth-heading"><h1>Set up two-step verification</h1>
+  <p>Your account can manage other people's data, so a password alone is not enough. Choose one method now; you can add the other later.</p></div>
+{% if passkeys_on %}
+<div data-passkey="register" data-options="{{ u.passkey_register_options }}" data-verify="{{ u.passkey_register_verify }}">
+  {% csrf_token %}
+  <h2 class="auth-sub">Option 1: Passkey</h2>
+  <p>Uses your device's own screen lock (Windows Hello, fingerprint, face or PIN) or a security key. Growwex never receives biometric data.</p>
+  {% if first %}<div class="field-group"><label for="pk-password">Password</label><input id="pk-password" type="password" autocomplete="current-password" data-passkey-password></div>{% endif %}
+  <div class="field-group"><label for="pk-name">Device name</label><input id="pk-name" type="text" maxlength="60" placeholder="My laptop" data-passkey-name></div>
+  <button class="btn-primary auth-submit" type="button" data-passkey-go><span class="auth-submit-label">Create passkey</span><span class="auth-spinner" aria-hidden="true"></span></button>
+  <p class="alert alert-error" role="alert" data-passkey-error hidden></p>
+</div>
+<h2 class="auth-sub">Option 2: Authenticator app</h2>
+{% endif %}
+<ol class="auth-steps">
+  <li>Install Google Authenticator, Microsoft Authenticator, Authy or a similar app.</li>
+  <li>Scan this QR code, or type the key by hand:
+    <div class="qr-box" role="img" aria-label="QR code for your authenticator app">{{ qr_svg|safe }}</div>
+    <code class="auth-key">{{ manual_key }}</code></li>
+  <li>Enter your password and the 6-digit code the app shows now.</li>
+</ol>
+<form method="post" novalidate data-auth-form>
+  {% csrf_token %}
+  <div class="field-group"><label for="{{ form.password.id_for_label }}">Password</label>{{ form.password }}</div>
+  <div class="field-group"><label for="{{ form.code.id_for_label }}">6-digit code</label>{{ form.code }}</div>
+  <button type="submit" class="btn-primary auth-submit" data-submit><span class="auth-submit-label">Turn on two-step verification</span><span class="auth-spinner" aria-hidden="true"></span></button>
+</form>
+<form method="post" action="{{ u.mfa_logout }}">{% csrf_token %}<button class="btn-link" type="submit">Sign out</button></form>
+{% endblock %}
+{% block auth_scripts %}<script src="{% static 'js/webauthn.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,202 @@
+{% extends "engage/base_engage.html" %}
+{% load ui %}
+{% block page_actions %}
+{% if wa_status != 'not_connected' %}
+<form method="post" action="{% url 'engage:whatsapp_test' %}">{% csrf_token %}<button class="eg-btn eg-btn-primary" type="submit">{% icon 'activity' 'eg-icon' %}Test connection</button></form>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="eg-stack">
+
+  {% if one_time_token %}
+  <div class="eg-alert eg-alert-warning" role="alert" style="flex-direction:column;gap:8px">
+    <strong>Your new webhook verify token. Copy it now: it is encrypted and will not be shown again.</strong>
+    <div class="eg-copy"><input class="eg-input eg-mono" type="text" readonly value="{{ one_time_token }}" id="oneTimeToken" aria-label="New verify token"><button class="eg-btn eg-btn-secondary" type="button" data-eg-copy="{{ one_time_token }}">Copy</button></div>
+  </div>
+  {% endif %}
+
+  {# ---------- connection overview ---------- #}
+  <section class="eg-card" aria-labelledby="wa-status">
+    <div class="eg-card-head"><h2 id="wa-status">Connection</h2>
+      {% if wa_status == 'connected' %}<span class="eg-badge eg-badge-success">Connected</span>
+      {% elif wa_status == 'error' %}<span class="eg-badge eg-badge-danger">Connection error</span>
+      {% elif wa_status == 'unverified' %}<span class="eg-badge eg-badge-warning">Saved, not verified</span>
+      {% else %}<span class="eg-badge eg-badge-plain">Not connected</span>{% endif %}
+    </div>
+    <div class="eg-card-body">
+      <dl class="eg-dl">
+        <div><dt>WhatsApp Business Account ID</dt><dd>{{ cfg.waba_id|default:"Not set" }}</dd></div>
+        <div><dt>Phone Number ID</dt><dd>{{ cfg.phone_number_id|default:"Not set" }}</dd></div>
+        <div><dt>Display phone number</dt><dd>{{ cfg.display_phone_number|default:"Shown after a successful test" }}</dd></div>
+        <div><dt>Verified display name</dt><dd>{{ cfg.verified_name|default:"Shown after a successful test" }}</dd></div>
+        <div><dt>Business account name</dt><dd>{{ cfg.waba_name|default:"Shown after a successful test" }}</dd></div>
+        <div><dt>Quality rating</dt><dd>{{ cfg.quality_rating|default:"Not reported" }}</dd></div>
+        <div><dt>Last connection check</dt><dd>{{ last_checked|default:"Never" }}</dd></div>
+        <div><dt>Last successful check</dt><dd>{{ last_success|default:"Never" }}</dd></div>
+      </dl>
+      {% if cfg.last_error %}<div class="eg-error-state" role="alert" style="margin-top:16px"><div><strong>Last connection error</strong><p style="margin-top:4px">{{ cfg.last_error }}</p></div></div>{% endif %}
+      <p class="eg-faint" style="margin-top:12px">&ldquo;Connected&rdquo; is shown only after a real authenticated request to Meta succeeds. Saving credentials alone never marks the connection as working.</p>
+    </div>
+  </section>
+
+  {# ---------- credentials ---------- #}
+  <section class="eg-card" aria-labelledby="wa-creds">
+    <div class="eg-card-head"><h2 id="wa-creds">Credentials</h2></div>
+    <div class="eg-card-body">
+      {% if not encryption_ready %}<div class="eg-alert eg-alert-warning" role="alert" style="margin-bottom:16px">{% icon 'circle-alert' 'eg-icon' %}<span><strong>Encryption key missing.</strong> Secrets cannot be saved until the server has ENGAGE_ENCRYPTION_KEY set. See the setup guide (docs/WHATSAPP_CLOUD_API_SETUP.md). You can still save the IDs.</span></div>{% endif %}
+      <form method="post" action="{% url 'engage:whatsapp_save' %}" autocomplete="off">{% csrf_token %}
+        <div class="eg-grid eg-grid-2">
+          <div class="eg-field"><label class="eg-label" for="f-waba">WhatsApp Business Account ID (WABA ID)</label><input class="eg-input" id="f-waba" name="waba_id" inputmode="numeric" value="{{ cfg.waba_id }}" required><span class="eg-hint">Meta Business Suite &gt; WhatsApp Manager &gt; Account tools.</span></div>
+          <div class="eg-field"><label class="eg-label" for="f-phone">Phone Number ID</label><input class="eg-input" id="f-phone" name="phone_number_id" inputmode="numeric" value="{{ cfg.phone_number_id }}" required><span class="eg-hint">Not the phone number itself. Shown under API Setup.</span></div>
+          <div class="eg-field"><label class="eg-label" for="f-app">Meta App ID</label><input class="eg-input" id="f-app" name="app_id" inputmode="numeric" value="{{ cfg.app_id }}"></div>
+          <div class="eg-field"><label class="eg-label" for="f-ver">Graph API version</label><input class="eg-input" id="f-ver" name="graph_version" value="{{ cfg.graph_version|default:'v23.0' }}" pattern="v[0-9]{1,2}\.[0-9]{1,2}" required><span class="eg-hint">Check Meta's changelog for the current version. A rejected version shows up in Test connection.</span></div>
+          {% for s in secrets_view %}
+          <div class="eg-field"><label class="eg-label" for="f-{{ s.name }}">{{ s.label }}</label>
+            {% if s.source == 'env' %}<input class="eg-input" id="f-{{ s.name }}" type="text" value="Provided by the server environment" disabled><span class="eg-hint">Set through an environment variable; change it on the server.</span>
+            {% else %}<input class="eg-input" id="f-{{ s.name }}" name="{{ s.name }}" type="password" autocomplete="new-password" spellcheck="false" placeholder="{% if s.mask %}{{ s.mask }} (leave blank to keep){% else %}Not set{% endif %}"{% if not encryption_ready %} disabled{% endif %}>
+            <span class="eg-hint">{% if s.mask %}Stored encrypted. The value cannot be shown again; type a new one to replace it.{% else %}Stored encrypted once saved.{% endif %}</span>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="eg-field" style="margin-top:16px"><label class="eg-label" for="f-rec">Authorised test recipients</label>
+          <textarea class="eg-textarea" id="f-rec" name="test_recipients" rows="3" placeholder="+91 98765 43210">{{ recipients_text }}</textarea>
+          <span class="eg-hint">One number per line, international format. Test messages can only go to these numbers. Nothing is ever sent to CRM contacts automatically.</span></div>
+        <div class="eg-row" style="margin-top:16px"><button class="eg-btn eg-btn-primary" type="submit">Save settings</button></div>
+      </form>
+    </div>
+  </section>
+
+  {# ---------- webhook ---------- #}
+  <section class="eg-card" aria-labelledby="wa-hook">
+    <div class="eg-card-head"><h2 id="wa-hook">Webhook</h2>
+      {% if webhook_verified %}<span class="eg-badge eg-badge-success">Verified by Meta</span>{% else %}<span class="eg-badge eg-badge-warning">Not verified yet</span>{% endif %}</div>
+    <div class="eg-card-body eg-stack" style="gap:16px">
+      <div class="eg-field"><label class="eg-label" for="wh-url">Callback URL</label>
+        <div class="eg-copy"><input class="eg-input eg-mono" id="wh-url" type="text" readonly value="{{ webhook_url }}"><button class="eg-btn eg-btn-secondary" type="button" data-eg-copy="{{ webhook_url }}">Copy</button></div></div>
+      <dl class="eg-dl"><div><dt>Verified by Meta</dt><dd>{{ webhook_verified|default:"Not yet" }}</dd></div><div><dt>Last event received</dt><dd>{{ last_webhook|default:"No events yet" }}</dd></div></dl>
+      <form method="post" action="{% url 'engage:whatsapp_verify_token' %}">{% csrf_token %}<button class="eg-btn eg-btn-secondary" type="submit"{% if not encryption_ready %} disabled{% endif %}>Generate a new verify token</button> <span class="eg-hint">Replaces the stored token and shows the new one once.</span></form>
+      <details class="eg-chart-data" open><summary>How to connect the webhook in Meta</summary>
+        <ol class="eg-steps">
+          <li>Open <strong>developers.facebook.com &gt; My Apps &gt; your app &gt; WhatsApp &gt; Configuration</strong>.</li>
+          <li>Under <strong>Webhook</strong>, click <strong>Edit</strong>. Paste the Callback URL above and your Verify token.</li>
+          <li>Click <strong>Verify and save</strong>. This page then shows &ldquo;Verified by Meta&rdquo;.</li>
+          <li>Under <strong>Webhook fields</strong>, subscribe to <strong>messages</strong>.</li>
+          <li>Save the <strong>App secret</strong> (App settings &gt; Basic) above. Without it every event is rejected.</li>
+          <li><strong>Warning:</strong> an app has one callback URL. If n8n or another tool currently receives WhatsApp events through this app, pointing it here will stop that.</li>
+        </ol></details>
+    </div>
+  </section>
+
+  {# ---------- forwarding to n8n ---------- #}
+  <section class="eg-card" aria-labelledby="wa-fwd">
+    <div class="eg-card-head"><h2 id="wa-fwd">Forwarding to n8n</h2>
+      {% if fwd.state == 'active' %}<span class="eg-badge eg-badge-success">Active</span>
+      {% elif fwd.state == 'waiting' %}<span class="eg-badge eg-badge-warning">Waiting for n8n forwarding configuration</span>
+      {% elif fwd.state == 'misconfigured' %}<span class="eg-badge eg-badge-danger">Forward URL rejected</span>
+      {% else %}<span class="eg-badge eg-badge-plain">Off (explicit)</span>{% endif %}</div>
+    <div class="eg-card-body eg-stack" style="gap:16px">
+      <p class="eg-muted">Growwex passes every verified Meta event on to your existing n8n workflow, byte for byte with Meta's original signature, so n8n keeps working once Meta's callback points here. Every event is queued for n8n the moment it arrives, <strong>even before the forward URL is set</strong>, and is delivered when the URL becomes valid. See docs/WHATSAPP_WEBHOOK_FANOUT.md before switching Meta's callback.</p>
+
+      {% if fwd.readiness.blockers %}
+      <div class="eg-alert eg-alert-warning" role="alert" style="flex-direction:column;gap:6px">
+        <strong>Meta's webhook verification is currently refused. This protects the existing n8n integration from an accidental cutover.</strong>
+        <ul style="margin:0;padding-left:20px">{% for b in fwd.readiness.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+        <span>Fix the above, then click Verify and save in Meta again. Nothing in Meta was changed.</span>
+      </div>
+      {% else %}<div class="eg-alert" role="status">{% icon 'circle-check' 'eg-icon' %}<span>Ready for cutover: the App Secret is saved and n8n forwarding is {% if fwd.mode == 'off' %}explicitly off{% else %}configured{% endif %}.</span></div>{% endif %}
+
+      {% if fwd.dispatcher_stale %}
+      <div class="eg-alert eg-alert-warning" role="alert">{% icon 'clock' 'eg-icon' %}<span><strong>No dispatcher run in the last 10 minutes while events are waiting.</strong> Schedule <code>python manage.py deliver_whatsapp_forwards</code> to run every minute (see docs/N8N_WHATSAPP_INTEGRATION.md). Until then retries only happen when new events arrive.</span></div>
+      {% endif %}
+
+      {% if fwd.waiting_for_config %}
+      <div class="eg-alert eg-alert-warning" role="alert">{% icon 'circle-alert' 'eg-icon' %}<span><strong>{{ fwd.pending }} event(s) are queued for n8n and waiting for the forwarding configuration.</strong> They are stored safely, not lost, and not marked delivered. Set WHATSAPP_N8N_FORWARD_URL (https, n8n's production webhook) and they are delivered automatically.</span></div>
+      {% endif %}
+
+      <dl class="eg-dl">
+        <div><dt>Receiver host</dt><dd>{{ fwd.host|default:"Not configured" }}</dd></div>
+        <div><dt>Gateway authentication token</dt><dd>{% if fwd.gateway_auth == 'configured' %}Configured (value never shown){% elif fwd.gateway_auth == 'invalid' %}Invalid{% else %}Not set{% endif %}</dd></div>
+        <div><dt>Dispatcher last ran</dt><dd>{{ fwd.dispatcher_last_run|default:"Never" }}</dd></div>
+        <div><dt>Delivered</dt><dd>{{ fwd.delivered }}</dd></div>
+        <div><dt>Waiting / retrying</dt><dd>{{ fwd.pending }}{% if fwd.oldest_pending %} (oldest {{ fwd.oldest_pending }}){% endif %}</dd></div>
+        <div><dt>Unconfirmed (no answer in time)</dt><dd>{{ fwd.unconfirmed }}</dd></div>
+        <div><dt>Failed after all retries</dt><dd>{{ fwd.failed }}</dd></div>
+        <div><dt>Discarded / skipped (forwarding off)</dt><dd>{{ fwd.discarded }} / {{ fwd.skipped }}</dd></div>
+        <div><dt>Last delivered</dt><dd>{{ fwd.last_delivered|default:"Never" }}</dd></div>
+        <div><dt>Events Growwex could not process (will retry)</dt><dd>{{ fwd.local_failed }}</dd></div>
+        <div><dt>Raw event retention</dt><dd>{{ fwd.retention_days }} days once resolved</dd></div>
+      </dl>
+
+      {% if fwd.recent_failures %}
+      <h3>Failed and unconfirmed deliveries</h3>
+      <div class="eg-table-wrap"><table class="eg-table"><thead><tr><th scope="col">Event</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">HTTP</th><th scope="col">Last error</th></tr></thead><tbody>
+        {% for f in fwd.recent_failures %}<tr><td data-label="Event">#{{ f.id }}</td><td data-label="Received">{{ f.when }}</td><td data-label="Status"><span class="eg-badge {% if f.status == 'failed' %}eg-badge-danger{% else %}eg-badge-warning{% endif %}">{{ f.status }}</span></td><td data-label="Attempts">{{ f.attempts }}</td><td data-label="HTTP">{{ f.http|default:"-" }}</td><td data-label="Last error">{{ f.error|default:"-" }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% endif %}
+
+      <div class="eg-row">
+        {% if fwd.pending and fwd.state == 'active' %}<form method="post" action="{% url 'engage:whatsapp_forward_dispatch' %}">{% csrf_token %}<button class="eg-btn eg-btn-secondary" type="submit">Deliver waiting events now</button></form>{% endif %}
+        {% if fwd.failed or fwd.unconfirmed %}<form method="post" action="{% url 'engage:whatsapp_forward_retry' %}">{% csrf_token %}<button class="eg-btn eg-btn-secondary" type="submit">Retry failed and unconfirmed</button></form>{% endif %}
+      </div>
+      {% if fwd.unconfirmed %}<p class="eg-hint">Unconfirmed events may already have been processed by n8n; resending can duplicate them there.</p>{% endif %}
+      {% if fwd.pending %}
+      <details class="eg-chart-data"><summary>Stop waiting for queued events (advanced)</summary>
+        <form method="post" action="{% url 'engage:whatsapp_forward_discard' %}" class="eg-stack" style="gap:8px;margin-top:8px">{% csrf_token %}
+          <p class="eg-muted">Only if n8n should never receive these {{ fwd.pending }} event(s), for example because Growwex is now the only receiver (WHATSAPP_FORWARDING=off). This cannot be undone.</p>
+          <div class="eg-field"><label class="eg-label" for="dsc">Type DISCARD to confirm</label><input class="eg-input" id="dsc" name="confirm" autocomplete="off"></div>
+          <div class="eg-row"><button class="eg-btn eg-btn-danger" type="submit">Discard queued events</button></div></form></details>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ---------- test messaging ---------- #}
+  <section class="eg-card" aria-labelledby="wa-test">
+    <div class="eg-card-head"><h2 id="wa-test">Send a test message</h2>{% if wa_status != 'connected' %}<span class="eg-badge eg-badge-plain">Needs a successful connection test</span>{% endif %}</div>
+    <div class="eg-card-body">
+      <p class="eg-muted" style="margin-bottom:16px">Only to an authorised test recipient. Templates must already be <strong>APPROVED</strong> in Meta; free text only works inside the 24-hour window after the customer messaged you. This phase has no bulk sending.</p>
+      <div class="eg-grid eg-grid-2">
+        <form method="post" action="{% url 'engage:whatsapp_send_template' %}" class="eg-stack" style="gap:12px">{% csrf_token %}
+          <h3>Approved template</h3>
+          <div class="eg-field"><label class="eg-label" for="t-to">Recipient</label><input class="eg-input" id="t-to" name="to" placeholder="+91 98765 43210" required></div>
+          <div class="eg-grid eg-grid-2"><div class="eg-field"><label class="eg-label" for="t-name">Template name</label><input class="eg-input" id="t-name" name="template_name" placeholder="hello_world" required></div>
+          <div class="eg-field"><label class="eg-label" for="t-lang">Language</label><input class="eg-input" id="t-lang" name="language" value="en_US" required></div></div>
+          <div class="eg-field"><label class="eg-label" for="t-p1">Variables (optional)</label><input class="eg-input" id="t-p1" name="param" placeholder="Value for variable 1"><input class="eg-input" name="param" placeholder="Value for variable 2" aria-label="Variable 2"></div>
+          <button class="eg-btn eg-btn-secondary" type="submit"{% if wa_status != 'connected' %} disabled{% endif %}>Send template</button>
+        </form>
+        <form method="post" action="{% url 'engage:whatsapp_send_text' %}" class="eg-stack" style="gap:12px">{% csrf_token %}
+          <h3>Text (24-hour window only)</h3>
+          <div class="eg-field"><label class="eg-label" for="x-to">Recipient</label><input class="eg-input" id="x-to" name="to" placeholder="+91 98765 43210" required></div>
+          <div class="eg-field"><label class="eg-label" for="x-body">Message</label><textarea class="eg-textarea" id="x-body" name="body" rows="3" maxlength="1000" required></textarea></div>
+          <button class="eg-btn eg-btn-secondary" type="submit"{% if wa_status != 'connected' %} disabled{% endif %}>Send text</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  {# ---------- diagnostics ---------- #}
+  <section class="eg-card" aria-labelledby="wa-diag">
+    <div class="eg-card-head"><h2 id="wa-diag">Diagnostics</h2></div>
+    <div class="eg-card-body eg-stack" style="gap:16px">
+      <dl class="eg-dl">
+        <div><dt>Encryption key</dt><dd>{% if encryption_ready %}Configured{% else %}Missing{% endif %}</dd></div>
+        <div><dt>Graph API version</dt><dd>{{ cfg.graph_version|default:"v23.0" }}</dd></div>
+        {% for s in secrets_view %}<div><dt>{{ s.label }}</dt><dd>{% if s.source == 'env' %}Environment variable{% elif s.source == 'stored' %}Stored encrypted {{ s.mask }}{% else %}Not set{% endif %}</dd></div>{% endfor %}
+        <div><dt>Authorised test recipients</dt><dd>{{ recipients|length }}</dd></div>
+      </dl>
+      <h3>Recent API errors</h3>
+      {% if api_errors %}
+      <div class="eg-table-wrap"><table class="eg-table"><thead><tr><th scope="col">When</th><th scope="col">Operation</th><th scope="col">HTTP</th><th scope="col">Code</th><th scope="col">Message</th></tr></thead><tbody>
+        {% for e in api_errors %}<tr><td data-label="When">{{ e.created_at|date:"d M, H:i" }}</td><td data-label="Operation">{{ e.operation }}</td><td data-label="HTTP">{{ e.http_status|default:"-" }}</td><td data-label="Code">{{ e.code|default:"-" }}</td><td data-label="Message">{{ e.message }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% else %}<p class="eg-muted">No API errors recorded.</p>{% endif %}
+      <h3>Recent messages</h3>
+      {% if recent_messages %}
+      <div class="eg-table-wrap"><table class="eg-table"><thead><tr><th scope="col">When</th><th scope="col">Direction</th><th scope="col">Number</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead><tbody>
+        {% for m in recent_messages %}<tr><td data-label="When">{{ m.when }}</td><td data-label="Direction">{% if m.direction == 'in' %}Incoming{% else %}Outgoing{% endif %}</td><td data-label="Number">{{ m.number }}</td><td data-label="Type">{{ m.type }}{% if m.template %}: {{ m.template }}{% endif %}</td>
+          <td data-label="Status"><span class="eg-badge {% if m.status == 'failed' %}eg-badge-danger{% elif m.status == 'delivered' or m.status == 'read' %}eg-badge-success{% elif m.status == 'received' %}eg-badge-info{% else %}eg-badge-plain{% endif %}">{{ m.status }}</span></td></tr>{% endfor %}
+      </tbody></table></div>
+      {% else %}<p class="eg-muted">No messages yet.</p>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

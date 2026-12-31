@@ -1,0 +1,8 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Edit {{ org.name }}{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Edit {{ org.name }}</h1><a class="pf-btn ghost" href="{% url 'platform:organisation_detail' org.pk %}">Cancel</a></div>
+<form method="post" enctype="multipart/form-data" class="pf-form">{% csrf_token %}
+ {% for f in form %}{% include "platform/_field.html" %}{% endfor %}
+ <div class="pf-row"><button class="pf-btn" type="submit" data-loading="Saving…">Save changes</button></div></form>
+{% endblock %}

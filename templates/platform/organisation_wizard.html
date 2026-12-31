@@ -1,0 +1,22 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}New organisation{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Create organisation</h1><a class="pf-btn ghost" href="{% url 'platform:organisations' %}">Cancel</a></div>
+<ol class="pf-steps" id="steps"><li>Organisation</li><li>First admin</li><li>Package &amp; subscription</li><li>Settings &amp; integrations</li></ol>
+{% if form.non_field_errors %}<div class="pf-msg error">{{ form.non_field_errors }}</div>{% endif %}
+<form method="post" class="pf-form" id="wizard" novalidate>{% csrf_token %}
+{% for st in steps %}<section data-step="{{ st.number }}"><h2>{% if st.number == 1 %}1 · Organisation details{% elif st.number == 2 %}2 · First organisation admin{% elif st.number == 3 %}3 · CRM / ERP / Engage AI package{% else %}4 · Settings &amp; integrations{% endif %}</h2>
+  {% if st.number == 2 %}<p class="mut">A temporary password is generated and shown once after creation.</p>{% endif %}
+  {% for f in st.fields %}{% include "platform/_field.html" %}{% endfor %}
+  {% if st.number == 4 and not email_ready %}<p class="mut">E-mail is not configured on this server, so no onboarding e-mail will be sent; the credentials are shown once on the next page.</p>{% endif %}</section>
+{% endfor %}
+ <div class="pf-row wiz-nav"><button type="button" class="pf-btn ghost" id="prev">← Back</button><button type="button" class="pf-btn" id="next">Next →</button><button type="submit" class="pf-btn" id="create" data-loading="Creating…">Create organisation</button></div>
+</form>
+{% endblock %}
+{% block pf_scripts %}<script nonce="{{ request.csp_nonce }}">
+(function(){var cur={{ start_step }},secs=[].slice.call(document.querySelectorAll('#wizard section')),lis=[].slice.call(document.querySelectorAll('#steps li'));
+function show(n){cur=n;secs.forEach(function(s,i){s.hidden=(i+1)!==n});lis.forEach(function(l,i){l.className=(i+1)===n?'on':(i+1)<n?'done':''});
+ document.getElementById('prev').style.display=n>1?'':'none';document.getElementById('next').style.display=n<secs.length?'':'none';document.getElementById('create').style.display=n===secs.length?'':'none'}
+function ok(n){var bad=false;[].slice.call(secs[n-1].querySelectorAll('input,select,textarea')).forEach(function(i){if(i.required||i.closest('.pf-field').querySelector('i')){if(!i.value&&i.type!=='checkbox'){i.classList.add('bad');bad=true}else{i.classList.remove('bad')}}});return !bad}
+document.getElementById('next').onclick=function(){if(ok(cur))show(cur+1)};document.getElementById('prev').onclick=function(){show(cur-1)};show(cur)})();
+</script>{% endblock %}

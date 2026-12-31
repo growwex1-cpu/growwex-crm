@@ -1,0 +1,14 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Coupons{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Coupons</h1></div>
+{% for c in page %}<p style="overflow-wrap:anywhere"><b>{{ c.code }}</b> · {{ c.value }} {{ c.get_kind_display }} · used {{ c.redemptions.count }}/{{ c.max_uses }} · {{ c.expires_on|default:"no expiry" }}
+<form method="post" action="{% url 'platform:coupon_toggle' c.pk %}" data-confirm-native="Change coupon status?">{% csrf_token %}<button class="pf-btn sm ghost">{% if c.is_active %}Disable{% else %}Enable{% endif %}</button></form></p>
+{% empty %}<p class="pf-empty">No coupons yet.</p>{% endfor %}
+{% include "platform/_pager.html" %}
+<h2>New coupon</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button class="pf-btn" name="action" value="create">Create</button></form>
+<h2>Apply to an organisation</h2><form method="post">{% csrf_token %}{{ apply.as_p }}<button class="pf-btn" name="action" value="redeem">Apply coupon</button></form>
+<h2>Usage history</h2>
+{% for r in history %}<p>{{ r.created_at|date:"d M Y" }} · {{ r.coupon.code }} · {{ r.organization.name }} · ₹{{ r.discount }} off · ₹{{ r.final_amount }}</p>{% empty %}<p class="pf-empty">No redemptions.</p>{% endfor %}
+{% if history.has_previous %}<a href="?h={{ history.previous_page_number }}">← Newer</a>{% endif %} {% if history.has_next %}<a href="?h={{ history.next_page_number }}">Older →</a>{% endif %}
+{% endblock %}

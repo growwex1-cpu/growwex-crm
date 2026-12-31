@@ -1,0 +1,411 @@
+{% load static ui %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>{% block title %}{{ BRAND.product }}{% endblock %}</title>
+<link rel="preload" href="{% static 'fonts/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'css/upgrade.css' %}">
+<link rel="stylesheet" href="{% static 'css/workspace.css' %}">
+<script src="{% static 'js/workspace.js' %}" defer></script>
+<link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
+<link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+<meta name="theme-color" content="#1D6BF3">
+<script nonce="{{ request.csp_nonce }}">
+  /* Apply the remembered sidebar state before first paint (desktop only) so the layout never jumps. */
+  try { if (localStorage.getItem('kmcrm.sidebar') === 'collapsed' && window.innerWidth > 900) document.documentElement.dataset.sidebar = 'collapsed'; } catch (e) {}
+</script>
+{% block extra_head %}{% endblock %}
+<link rel="stylesheet" href="{% static 'css/polish.css' %}">
+<script src="{% static 'js/ui_actions.js' %}" defer></script>
+</head>
+<body>
+
+{% with profile=request.user.staff_profile %}
+<div class="app-shell">
+
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{% url 'dashboard' %}" aria-label="{{ BRAND.product }} - home">
+      <img class="brand-logo" src="{% static 'img/growwex-logo.svg' %}" alt="{{ BRAND.product }}" width="168" height="37" loading="eager" fetchpriority="high" decoding="async">
+      <img class="brand-mark" src="{% static 'img/growwex-mark.svg' %}" alt="" width="34" height="34" loading="lazy" decoding="async">
+    </a>
+
+    <nav class="nav">
+      <a href="{% url 'dashboard' %}" class="nav-link {% if active_page == 'dashboard' %}is-active{% endif %}">
+        {% icon 'layout-dashboard' %}
+        Dashboard
+      </a>
+
+      <div class="nav-section-label">Workspace</div>
+      {% if perms.crm.leads_view_all %}
+      <a href="{% url 'all_leads' %}" class="nav-link {% if active_page == 'all_leads' %}is-active{% endif %}">
+        {% icon 'users' %}
+        All Leads
+      </a>
+      {% endif %}
+      <a href="{% url 'my_leads' %}" class="nav-link {% if active_page == 'my_leads' %}is-active{% endif %}">
+        {% icon 'user-round' %}
+        My Leads
+      </a>
+      {% if perms.crm.contacts_view or perms.crm.contacts_view_all %}
+      <a href="{% url 'contacts' %}" class="nav-link {% if active_page == 'contacts' %}is-active{% endif %}">
+        {% icon 'contact-round' %}
+        Contacts
+      </a>
+      {% endif %}
+      <a href="{% url 'segment_list' %}" class="nav-link {% if active_page == 'segments' %}is-active{% endif %}">
+        {% icon 'layers' %}
+        Segments
+      </a>
+      {% if perms.crm.followups_view %}
+      <a href="{% url 'followups' %}" class="nav-link {% if active_page == 'followups' %}is-active{% endif %}">
+        {% icon 'calendar-clock' %}
+        Follow-ups
+      </a>
+      {% endif %}
+
+      {% comment %}CALLING: admin gets a group (Calling / Devices / Privileged Numbers); staff get ONE plain link. Hiding is cosmetic only - the admin-only views are guarded by @admin_required (403).{% endcomment %}
+      {% if perms.crm.calling_devices_manage or perms.crm.calling_numbers_manage %}
+      <details class="nav-group" data-nav-group="calling" {% if active_page == 'calling' or active_page == 'calling_devices' or active_page == 'calling_privileged' %}open{% endif %}>
+        <summary class="nav-link nav-group-toggle {% if active_page == 'calling' or active_page == 'calling_devices' or active_page == 'calling_privileged' %}has-active{% endif %}">
+          {% icon 'phone' %}
+          Calling
+          {% icon 'chevron-right' 'nav-chevron' %}
+        </summary>
+        <div class="nav-sub">
+        <a href="{% url 'calling_dashboard' %}" class="nav-sublink {% if active_page == 'calling' %}is-active{% endif %}">Calling</a>
+      {% if perms.crm.calling_devices_manage %}
+        <a href="{% url 'calling_devices' %}" class="nav-sublink {% if active_page == 'calling_devices' %}is-active{% endif %}">Calling Devices</a>
+      {% endif %}
+      {% if perms.crm.calling_numbers_manage %}
+        <a href="{% url 'calling_privileged_numbers' %}" class="nav-sublink {% if active_page == 'calling_privileged' %}is-active{% endif %}">Privileged Numbers</a>
+      {% endif %}
+        </div>
+      </details>
+      {% elif perms.crm.calling_view or perms.crm.calling_view_all %}
+      <a href="{% url 'calling_dashboard' %}" class="nav-link {% if active_page == 'calling' %}is-active{% endif %}">
+        {% icon 'phone' %}
+        Calling
+      </a>
+      {% endif %}
+
+      {% if perms.crm.staff_view or perms.crm.attendance_view_all or perms.crm.attendance_review or perms.crm.attendance_manage or perms.crm.holidays_manage or perms.crm.roles_view or perms.crm.roles_manage or perms.crm.import_manage or perms.crm.analytics_view or perms.crm.audit_view %}
+      <div class="nav-section-label">Administration</div>
+
+      {% comment %}STAFF group: every item is admin-only on the server (admin_required).{% endcomment %}
+      <details class="nav-group" data-nav-group="staff" {% if active_page == 'roles' or active_page == 'staff' or active_page == 'staff_attendance' or active_page == 'staff_activity' or active_page == 'attendance_events' or active_page == 'attendance_devices' or active_page == 'holidays' %}open{% endif %}>
+        <summary class="nav-link nav-group-toggle {% if active_page == 'staff' or active_page == 'staff_attendance' or active_page == 'staff_activity' or active_page == 'attendance_events' or active_page == 'attendance_devices' or active_page == 'holidays' %}has-active{% endif %}">
+          {% icon 'users-round' %}
+          Staff
+          {% icon 'chevron-right' 'nav-chevron' %}
+        </summary>
+        <div class="nav-sub">
+      {% if perms.crm.staff_view %}
+        <a href="{% url 'staff_list' %}" class="nav-sublink {% if active_page == 'staff' %}is-active{% endif %}">Staff</a>
+      {% endif %}
+      {% if perms.crm.roles_view or perms.crm.roles_manage %}
+        <a href="{% url 'role_list' %}" class="nav-sublink {% if active_page == 'roles' %}is-active{% endif %}">Roles</a>
+      {% endif %}
+      {% if perms.crm.attendance_view_all %}
+        <a href="{% url 'staff_attendance' %}" class="nav-sublink {% if active_page == 'staff_attendance' %}is-active{% endif %}">Staff Attendance</a>
+      {% endif %}
+      {% if perms.crm.attendance_view_all %}
+        <a href="{% url 'staff_activity' %}" class="nav-sublink {% if active_page == 'staff_activity' %}is-active{% endif %}">Staff Activity</a>
+      {% endif %}
+      {% if perms.crm.attendance_review %}
+        <a href="{% url 'attendance_events' %}" class="nav-sublink {% if active_page == 'attendance_events' %}is-active{% endif %}">Attendance Review</a>
+      {% endif %}
+      {% if perms.crm.attendance_manage %}
+        <a href="{% url 'attendance_devices' %}" class="nav-sublink {% if active_page == 'attendance_devices' %}is-active{% endif %}">Attendance Devices</a>
+      {% endif %}
+      {% if perms.crm.holidays_manage %}
+        <a href="{% url 'holiday_list' %}" class="nav-sublink {% if active_page == 'holidays' %}is-active{% endif %}">Holidays</a>
+      {% endif %}
+        </div>
+      </details>
+      {% if perms.crm.import_manage %}
+      <a href="{% url 'import_list' %}" class="nav-link {% if active_page == 'imports' %}is-active{% endif %}">
+        {% icon 'file-up' %}
+        Import Data
+      </a>
+      {% endif %}
+      {% if perms.crm.analytics_view %}
+      <a href="{% url 'performance' %}" class="nav-link {% if active_page == 'analytics' %}is-active{% endif %}">
+        {% icon 'chart-line' %}
+        Analytics
+      </a>
+      {% endif %}
+      {% if perms.crm.analytics_view %}
+      <a href="{% url 'reports' %}" class="nav-link {% if active_page == 'reports' %}is-active{% endif %}">
+        {% icon 'chart-column' %}
+        Reports
+      </a>
+      {% endif %}
+      {% if perms.crm.audit_view %}
+      <a href="{% url 'audit_log' %}" class="nav-link {% if active_page == 'audit' %}is-active{% endif %}">
+        {% icon 'scroll-text' %}
+        Audit Log
+      </a>
+      {% endif %}
+      {% endif %}
+
+      {% if tn_is_owner %}
+      <div class="nav-section-label">Platform Management</div>
+      <a href="{% url 'platform:overview' %}" class="nav-link {% if pf_active == 'overview' %}is-active{% endif %}"{% if pf_active == 'overview' %} aria-current="page"{% endif %}>{% icon 'layout-grid' %} Overview</a>
+      <a href="{% url 'platform:organisations' %}" class="nav-link {% if pf_active == 'organisations' %}is-active{% endif %}"{% if pf_active == 'organisations' %} aria-current="page"{% endif %}>{% icon 'building-2' %} Organisations</a>
+      <a href="{% url 'platform:users' %}" class="nav-link {% if pf_active == 'users' %}is-active{% endif %}"{% if pf_active == 'users' %} aria-current="page"{% endif %}>{% icon 'users' %} Users</a>
+      <a href="{% url 'platform:subscriptions' %}" class="nav-link {% if pf_active == 'subscriptions' %}is-active{% endif %}"{% if pf_active == 'subscriptions' %} aria-current="page"{% endif %}>{% icon 'badge-check' %} Subscriptions</a>
+      <a href="{% url 'platform:packages' %}" class="nav-link {% if pf_active == 'packages' %}is-active{% endif %}"{% if pf_active == 'packages' %} aria-current="page"{% endif %}>{% icon 'layers' %} Packages &amp; Plans</a>
+      <a href="{% url 'platform:demos' %}" class="nav-link {% if pf_active == 'demos' %}is-active{% endif %}"{% if pf_active == 'demos' %} aria-current="page"{% endif %}>{% icon 'inbox' %} Demo Requests</a>
+      <a href="{% url 'platform:prices' %}" class="nav-link {% if pf_active == 'prices' %}is-active{% endif %}"{% if pf_active == 'prices' %} aria-current="page"{% endif %}>{% icon 'indian-rupee' %} Pricing</a>
+      <a href="{% url 'platform:coupons' %}" class="nav-link {% if pf_active == 'coupons' %}is-active{% endif %}"{% if pf_active == 'coupons' %} aria-current="page"{% endif %}>{% icon 'zap' %} Coupons</a>
+      <a href="{% url 'platform:finance' %}" class="nav-link {% if pf_active == 'finance' %}is-active{% endif %}"{% if pf_active == 'finance' %} aria-current="page"{% endif %}>{% icon 'landmark' %} Finance</a>
+      <a href="{% url 'platform:payments' %}" class="nav-link {% if pf_active == 'payments' %}is-active{% endif %}"{% if pf_active == 'payments' %} aria-current="page"{% endif %}>{% icon 'wallet' %} Payments</a>
+      <a href="{% url 'platform:invoices' %}" class="nav-link {% if pf_active == 'invoices' %}is-active{% endif %}"{% if pf_active == 'invoices' %} aria-current="page"{% endif %}>{% icon 'list-checks' %} Invoices</a>
+      <a href="{% url 'platform:activity' %}" class="nav-link {% if pf_active == 'activity' %}is-active{% endif %}"{% if pf_active == 'activity' %} aria-current="page"{% endif %}>{% icon 'history' %} Platform Activity</a>
+      <a href="{% url 'platform:settings' %}" class="nav-link {% if pf_active == 'settings' %}is-active{% endif %}"{% if pf_active == 'settings' %} aria-current="page"{% endif %}>{% icon 'sliders-horizontal' %} Global Settings</a>
+      <a href="{% url 'platform:security' %}" class="nav-link {% if pf_active == 'security' %}is-active{% endif %}"{% if pf_active == 'security' %} aria-current="page"{% endif %}>{% icon 'shield-check' %} Account Security</a>
+      <div class="nav-section-label">Operations</div>
+      <a href="{% url 'ops_dashboard' %}" class="nav-link {% if active_page == 'ops' %}is-active{% endif %}">{% icon 'activity' %} Operations</a>
+      <a href="/admin/" class="nav-link">{% icon 'lock' %} Django Admin</a>
+      {% endif %}
+      {% if tn_is_org_admin %}<div class="nav-section-label">Organisation</div>
+      <a href="{% url 'orgadmin:org_dashboard' %}" class="nav-link {% if active_page == 'org_dashboard' %}is-active{% endif %}">{% icon 'settings' %} {{ tn_org.name|default:"Organisation" }} settings</a>
+      {% endif %}
+      <div class="nav-section-label">Account</div>
+      {% if not tn_is_owner %}<a href="{% url 'account:security' %}" class="nav-link {% if active_page == 'account_security' %}is-active{% endif %}">{% icon 'shield-check' %} Account Security</a>{% endif %}
+      <a href="{% url 'settings_page' %}" class="nav-link {% if active_page == 'settings_page' %}is-active{% endif %}">
+        {% icon 'settings' %}
+        Settings
+      </a>
+    </nav>
+
+    {% if attendance %}
+    {# Staff: server-driven attendance control (replaces the old quick "Add New Lead" button). #}
+    <div class="att-widget att-{{ attendance.state }}" id="attWidget">
+      {% if attendance.state == 'not_started' and attendance.is_holiday %}
+        <div class="att-badge att-badge-holiday">Holiday</div>
+        <div class="att-meta">{{ attendance.holiday.name }}</div>
+        <div class="att-meta">{{ attendance.holiday_label }}</div>
+      {% elif attendance.state == 'not_started' %}
+        <form method="post" action="{% url 'attendance_start' %}" class="js-att-form">
+          {% csrf_token %}
+          <button type="submit" class="att-btn att-btn-start" {% if not attendance.can_start %}disabled{% endif %}>Start Day</button>
+        </form>
+        <div class="att-meta">{% if attendance.can_start %}Hours {{ attendance.work_start_label }} – {{ attendance.work_end_label }}{% else %}Working hours are over for today{% endif %}</div>
+      {% elif attendance.state == 'active' %}
+        <div class="att-badge att-badge-working"><span class="att-dot"></span>Working</div>
+        <div class="att-meta">Started: {{ attendance.started_label }}</div>
+        <div class="att-meta">Worked: <span id="attWorked" data-elapsed="{{ attendance.elapsed_seconds }}" data-remaining="{{ attendance.seconds_to_auto_end }}">{{ attendance.worked_label }}</span></div>
+        <div class="att-meta">Hours {{ attendance.work_start_label }} – {{ attendance.scheduled_end_label }}</div>
+        <div class="att-meta" id="attEndNote">{% if attendance.auto_end_day_enabled %}Day ends automatically at {{ attendance.scheduled_end_label }}{% else %}End your day before {{ attendance.scheduled_end_label }}{% endif %}</div>
+        {% if activity_cfg %}
+        <div class="att-meta act-chip" id="actChip" data-state="">CRM status: waiting for first signal…</div>
+        {% if lunch.on_lunch %}
+        <div class="att-meta" id="attLunchBox" data-left="{{ lunch.remaining_seconds }}" data-auto="{{ lunch.auto_enabled|yesno:'1,0' }}">On lunch since {{ lunch.started_label }} · <strong id="attLunchLeft">--:--</strong> left{% if lunch.auto_enabled %}<br>Ends automatically at {{ lunch.ends_at_label }}{% endif %}</div>
+        <form method="post" action="{% url 'lunch_end' %}">{% csrf_token %}<button type="submit" class="att-btn att-btn-lunch">{% if lunch.auto_enabled %}End Lunch early{% else %}End Lunch{% endif %}</button></form>
+        {% elif not lunch.taken %}
+        <form method="post" action="{% url 'lunch_start' %}">{% csrf_token %}<button type="submit" class="att-btn att-btn-lunch">Start Lunch ({{ attendance.lunch_minutes }} min)</button></form>
+        {% else %}
+        <div class="att-meta">Lunch: {{ lunch.started_label }} – {{ lunch.ended_label }} ({{ lunch.duration_label }}){% if lunch.auto_ended %} · ended automatically{% endif %}</div>
+        {% endif %}
+        {% if lunch.notice %}
+        <form method="post" action="{% url 'lunch_notice_dismiss' %}" class="att-notice" role="status">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">Your lunch ended automatically at {{ lunch.ended_label }}. Welcome back! <button type="submit" class="att-btn att-btn-lunch">OK</button></form>
+        {% endif %}
+        {% endif %}
+        <form method="post" action="{% url 'attendance_end' %}" class="js-att-form">
+          {% csrf_token %}
+          <button type="submit" class="att-btn att-btn-end">End Day</button>
+        </form>
+      {% else %}
+        <div class="att-badge att-badge-ended">Day Ended</div>
+        <div class="att-meta">Started: {{ attendance.started_label }}</div>
+        <div class="att-meta">Ended: {{ attendance.ended_label }}{% if attendance.auto_ended %} (automatically){% endif %}</div>
+        {% if attendance.auto_ended %}<div class="att-meta att-notice" role="status">Your day was ended automatically at {{ attendance.ended_label }}.</div>{% endif %}
+        {% if attendance.lunch.taken %}<div class="att-meta">Lunch: {{ attendance.lunch.duration_label }}{% if attendance.lunch.auto_ended %} (ended automatically){% endif %} - not counted as working time</div>{% endif %}
+        <div class="att-meta">Duration: {{ attendance.duration_label }}</div>
+        <div class="att-meta">Status: {{ attendance.status_label }}</div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="sidebar-footer">
+      <span class="sidebar-footer-text">{{ BRAND.product }}</span>
+      {% if not attendance %}
+      <button type="button" class="sidebar-collapse" id="sidebarCollapse" aria-label="Collapse sidebar" aria-pressed="false">
+        {% icon 'panel-left-close' %}
+      </button>
+      {% endif %}
+    </div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="topbar-menu-toggle" id="sidebarToggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+        {% icon 'menu' %}
+      </button>
+      <a class="topbar-brand" href="{% url 'dashboard' %}" aria-label="{{ BRAND.product }} - home"><img src="{% static 'img/growwex-mark.svg' %}" alt="" width="28" height="28" loading="eager" decoding="async"></a>
+
+      {% include "partials/workspace_switcher.html" %}
+
+      <form class="topbar-search" role="search" method="get"
+            action="{% if profile.is_admin %}{% url 'all_leads' %}{% else %}{% url 'my_leads' %}{% endif %}">
+        {% icon 'search' %}
+        <input type="search" name="q" id="globalSearch" maxlength="100" autocomplete="off"
+               placeholder="Search leads by name, phone, email or ID" aria-label="Search leads">
+        <kbd aria-hidden="true">Ctrl K</kbd>
+      </form>
+
+      <div class="user-menu" id="userMenu">
+        <button class="user-menu-trigger" id="userMenuTrigger" type="button" aria-haspopup="menu" aria-expanded="false">
+          <span class="avatar">{{ profile.initials|default:"?" }}</span>
+          <span class="user-menu-text">
+            <span class="user-menu-name">{{ request.user.get_full_name|default:request.user.username }}</span>
+            <span class="user-menu-role">{% if tn_is_owner %}Super Admin{% else %}{{ profile.get_role_display|default:"—" }}{% endif %}</span>
+          </span>
+          {% icon 'chevron-down' 'icon-sm user-menu-caret' %}
+        </button>
+        <div class="user-menu-dropdown" id="userMenuDropdown" role="menu">
+          <a href="{% url 'profile' %}" role="menuitem">{% icon 'user' %}Profile</a>
+          <a href="{% url 'settings_page' %}" role="menuitem">{% icon 'settings' %}Account Settings</a>
+          <a href="{% if tn_is_owner %}{% url 'platform:security' %}{% else %}{% url 'account:security' %}{% endif %}" role="menuitem">{% icon 'shield-check' %}Account Security</a>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="menu-button" role="menuitem">{% icon 'log-out' %}Logout</button></form>
+        </div>
+      </div>
+    </header>
+
+    <main class="page" id="main">
+      {% if tn_workspace %}<div role="status" style="background:#fef3c7;color:#92400e;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #fcd34d">
+        <b>Support mode</b> — you are inside {{ tn_workspace.name }}'s workspace. Everything you do is audited.
+        <form method="post" action="{% url 'platform:workspace_exit' %}" style="margin:0">{% csrf_token %}<button type="submit" class="btn-secondary btn-sm">Exit workspace</button></form></div>{% endif %}
+      {% if messages %}
+        <div class="messages" role="status">
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">
+              {% if message.tags == 'success' %}{% icon 'circle-check' %}{% elif message.tags == 'error' or message.tags == 'danger' %}{% icon 'circle-alert' %}{% elif message.tags == 'warning' %}{% icon 'triangle-alert' %}{% else %}{% icon 'info' %}{% endif %}
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {% comment %}Phone bottom navigation (<=767px). Contacts uses the same URL name and visibility as the sidebar link (every active account).
+     Active states: Leads also covers add/edit/delete lead pages; Calling also covers its admin sub-pages;
+     More lights up on pages that only live in the drawer (Segments, Staff, Attendance, Imports, Analytics, Settings...).{% endcomment %}
+  <nav class="bottom-nav" aria-label="Quick navigation">
+    <a href="{% url 'dashboard' %}" class="{% if active_page == 'dashboard' %}is-active{% endif %}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %}>{% icon 'layout-dashboard' %}<span>Home</span></a>
+    <a href="{% if profile.is_admin %}{% url 'all_leads' %}{% else %}{% url 'my_leads' %}{% endif %}" class="{% if active_page == 'all_leads' or active_page == 'my_leads' or active_page == 'add_lead' %}is-active{% endif %}"{% if active_page == 'all_leads' or active_page == 'my_leads' or active_page == 'add_lead' %} aria-current="page"{% endif %}>{% icon 'users' %}<span>Leads</span></a>
+    {% if perms.crm.contacts_view or perms.crm.contacts_view_all %}<a href="{% url 'contacts' %}" class="{% if active_page == 'contacts' %}is-active{% endif %}"{% if active_page == 'contacts' %} aria-current="page"{% endif %}>{% icon 'contact-round' %}<span>Contacts</span></a>{% endif %}
+    {% if perms.crm.followups_view %}<a href="{% url 'followups' %}" class="{% if active_page == 'followups' %}is-active{% endif %}"{% if active_page == 'followups' %} aria-current="page"{% endif %}>{% icon 'calendar-clock' %}<span>Follow-ups</span></a>{% endif %}
+    {% if perms.crm.calling_view or perms.crm.calling_view_all %}<a href="{% url 'calling_dashboard' %}" class="{% if active_page == 'calling' or active_page == 'calling_devices' or active_page == 'calling_privileged' %}is-active{% endif %}"{% if active_page == 'calling' or active_page == 'calling_devices' or active_page == 'calling_privileged' %} aria-current="page"{% endif %}>{% icon 'phone' %}<span>Calling</span></a>{% endif %}
+    <button type="button" id="bottomNavMore" aria-controls="sidebar" aria-haspopup="true" class="{% if active_page and active_page != 'dashboard' and active_page != 'all_leads' and active_page != 'my_leads' and active_page != 'add_lead' and active_page != 'contacts' and active_page != 'followups' and active_page != 'calling' and active_page != 'calling_devices' and active_page != 'calling_privileged' %}is-active{% endif %}">{% icon 'menu' %}<span>More</span></button>
+  </nav>
+
+</div>
+{% include "partials/confirm_modal.html" %}
+{% endwith %}
+
+<script src="{% static 'js/shell.js' %}" defer></script>
+{% if attendance %}
+<script nonce="{{ request.csp_nonce }}">
+  // Double-click guard (the server also rejects duplicates) + best-effort location capture.
+  // The browser only *measures* latitude/longitude/accuracy; the server calculates the distance,
+  // reads the IP and the clock, and makes every decision. If location is denied or unavailable
+  // the form is still submitted so the server can answer with a clear, retryable message.
+  const attSetField = (form, name, value) => {
+    let el = form.querySelector('input[name="' + name + '"]');
+    if (!el) { el = document.createElement('input'); el.type = 'hidden'; el.name = name; form.appendChild(el); }
+    el.value = value;
+  };
+  document.querySelectorAll('.js-att-form').forEach((f) => {
+    f.addEventListener('submit', (e) => {
+      if (f.dataset.busy) { e.preventDefault(); return; }
+      f.dataset.busy = '1';
+      const buttons = f.querySelectorAll('button');
+      const original = Array.from(buttons).map((b) => b.textContent);
+      buttons.forEach((b) => { b.disabled = true; });
+      if (!('geolocation' in navigator)) { attSetField(f, 'geo_error', 'unsupported'); return; }
+      e.preventDefault();
+      buttons.forEach((b) => { b.textContent = 'Getting your location…'; });
+      const isStart = (f.getAttribute('action') || '').indexOf('/start/') !== -1;
+      let sent = false;
+      const go = () => { if (!sent) { sent = true; f.submit(); } };
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          attSetField(f, 'latitude', pos.coords.latitude);
+          attSetField(f, 'longitude', pos.coords.longitude);
+          attSetField(f, 'accuracy', pos.coords.accuracy);
+          go();
+        },
+        (err) => {
+          attSetField(f, 'geo_error', err.code === 1 ? 'denied' : (err.code === 3 ? 'timeout' : 'unavailable'));
+          go();
+        },
+        { enableHighAccuracy: true, timeout: isStart ? 20000 : 8000, maximumAge: 0 }
+      );
+      setTimeout(() => { attSetField(f, 'geo_error', 'timeout'); go(); }, isStart ? 25000 : 12000);
+    });
+  });
+  const attWorked = document.getElementById('attWorked');
+  if (attWorked) {
+    const t0 = performance.now();
+    const base = +attWorked.dataset.elapsed, remain = +attWorked.dataset.remaining;
+    const pad = (n) => String(n).padStart(2, '0');
+    setInterval(() => {
+      const d = (performance.now() - t0) / 1000, s = base + d;
+      attWorked.textContent = pad(Math.floor(s / 3600)) + 'h ' + pad(Math.floor((s % 3600) / 60)) + 'm';
+      if (d >= remain + 2) location.reload();  // working end passed: server auto-ends + locks
+    }, 15000);
+  }
+  // Lunch countdown. This only DISPLAYS the time left: the server ends the lunch (lazily on the next request and
+  // by the scheduled job) whether or not this page is open. When it reaches zero we ask the server for the truth.
+  const attLunchBox = document.getElementById('attLunchBox');
+  if (attLunchBox) {
+    const left0 = +attLunchBox.dataset.left, t1 = performance.now();
+    const out = document.getElementById('attLunchLeft');
+    const pad2 = (n) => String(n).padStart(2, '0');
+    let asked = false;
+    const tick = () => {
+      const left = Math.max(0, Math.round(left0 - (performance.now() - t1) / 1000));
+      out.textContent = pad2(Math.floor(left / 60)) + ':' + pad2(left % 60);
+      if (left === 0 && attLunchBox.dataset.auto === '1' && !asked) {
+        asked = true;
+        const check = () => fetch("{% url 'attendance_status' %}", {credentials: 'same-origin', headers: {Accept: 'application/json'}})
+          .then((r) => r.json()).then((j) => {
+            if (j && j.lunch && !j.lunch.on_lunch) { location.reload(); } else { setTimeout(check, 5000); }
+          }).catch(() => setTimeout(check, 10000));
+        check();
+      }
+    };
+    tick(); setInterval(tick, 1000);
+  }
+</script>
+{% endif %}
+{% if activity_cfg %}
+{# Mobile CRM activity reporter: heartbeat + real-interaction + visibility reports. Server is authoritative. #}
+<div id="actCfg" hidden data-url="{% url 'activity_signal' %}" data-token="{{ csrf_token }}"
+     data-heartbeat="{{ activity_cfg.heartbeat }}" data-report-min="{{ activity_cfg.report_min }}"></div>
+<div id="actWarn" class="act-warn" role="alertdialog" aria-live="assertive" aria-labelledby="actWarnTitle" hidden data-activity-ignore>
+  <div class="act-warn-box">
+    <strong id="actWarnTitle">Activity warning</strong>
+    <p id="actWarnText">You have not used the CRM recently. You may be marked inactive soon. Please continue working in the CRM.</p>
+    <button type="button" id="actWarnOk" class="att-btn att-btn-start">I'm Active</button>
+    <small>This only closes the notice. Open or update a lead or contact in the CRM to reset the timer.</small>
+  </div>
+</div>
+<script src="{% static 'js/staff_activity.js' %}" defer></script>
+{% endif %}
+<script src="{% static 'js/responsive_tables.js' %}" defer></script>
+<script src="{% static 'js/call_actions.js' %}" defer></script>
+<script src="{% static 'js/filters.js' %}" defer></script>
+{% if workspaces.current.key == "crm" and request.organization and request.resolver_match.url_name not in "lead_create lead_edit contact_create contact_edit" %}{% if perms.crm.leads_create or perms.crm.contacts_create %}{% include "quick_add/fab.html" %}{% endif %}{% endif %}
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

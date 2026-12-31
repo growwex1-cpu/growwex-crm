@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% block pf_title %}Platform{% endblock %} · {{ BRAND.product }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/platform.css' %}">{% endblock %}
+{% block content %}
+<div class="pf-page">
+  {% block pf_content %}{% endblock %}
+</div>
+<dialog id="pf-confirm"><form method="dialog"><p id="pf-confirm-text"></p><div class="pf-row"><button value="cancel" class="pf-btn ghost">Cancel</button><button value="ok" class="pf-btn danger">Confirm</button></div></form></dialog>
+{% endblock %}
+{% block extra_scripts %}
+<script nonce="{{ request.csp_nonce }}">
+document.addEventListener('submit',function(e){var f=e.target;var msg=f.getAttribute('data-confirm');
+  if(!msg||f.dataset.ok){return}e.preventDefault();var d=document.getElementById('pf-confirm');
+  document.getElementById('pf-confirm-text').textContent=msg;d.showModal();
+  d.addEventListener('close',function h(){d.removeEventListener('close',h);if(d.returnValue==='ok'){f.dataset.ok='1';f.submit()}});});
+document.addEventListener('submit',function(e){var b=e.target.querySelector('button[type=submit][data-loading]');if(b){b.disabled=true;b.textContent=b.getAttribute('data-loading')}});
+</script>
+{% block pf_scripts %}{% endblock %}
+{% endblock %}

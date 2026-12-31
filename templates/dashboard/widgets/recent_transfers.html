@@ -1,0 +1,8 @@
+{% load static ui %}
+{% if recent_transfers %}
+<div class="table-scroll"><table class="data-table">
+  <thead><tr><th>Lead</th><th>Transfer</th><th>When</th></tr></thead>
+  <tbody>{% for t in recent_transfers %}
+    <tr><td class="mono"><a class="link" href="{% url 'lead_detail' t.lead_id %}">{{ t.lead.display_id }}</a></td><td>{{ t.from_name|default:"—" }} → {{ t.to_name }}</td><td class="nowrap">{{ t.created_at|date:"d/m/Y, H:i" }}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="card-empty compact">{% icon 'shuffle' 'icon-lg' %}<p>No transfers yet.</p></div>{% endif %}

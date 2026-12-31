@@ -1,0 +1,6 @@
+Performance phase verification - 2026-11-28T04:11Z
+Python Python 3.12.3 | Node v22.23.5 | CPUs 1
+Django importable: ModuleNotFoundError: No module named 'django'
+Browser: 
+Redis: 
+pip install Django: ERROR: No matching distribution found for Django

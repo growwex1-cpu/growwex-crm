@@ -1,0 +1,14 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Growwex Finance{% endblock %}
+{% block pf_content %}
+<style>.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}.fg>div{border:1px solid #8884;border-radius:10px;padding:12px;overflow-wrap:anywhere;min-width:0}.fg b{display:block;font-size:1.2rem}.fg .pf-input{width:100%;box-sizing:border-box}</style>
+<div class="pf-head"><h1>Growwex Company Finance</h1></div>
+<p class="mut">Growwex’s own money only. Cash basis, INR.</p>
+<form class="pf-filters" method="get"><input class="pf-input" type="date" name="from" value="{{ dates.from|date:'Y-m-d' }}" aria-label="From"><input class="pf-input" type="date" name="to" value="{{ dates.to|date:'Y-m-d' }}" aria-label="To"><button class="pf-btn">Apply</button><button class="pf-btn ghost" name="export" value="csv">Export CSV</button></form>
+{% if has_data %}<div class="fg"><div>Collected<b>₹{{ t.collected }}</b></div><div>Refunds<b>₹{{ t.refunds }}</b></div><div>Net GST collected<b>₹{{ t.gst }}</b></div><div>Net revenue (ex GST)<b>₹{{ t.revenue }}</b></div><div>Gateway fees<b>₹{{ t.fees }}</b></div><div>Expenses<b>₹{{ t.expenses }}</b></div><div>Profit / loss<b>₹{{ t.profit }}</b></div>{% else %}<p class="pf-empty">Historical data not entered for this period.</p><div class="fg">{% endif %}<div>Cash + bank now<b>{% if cash is None %}Opening balance not entered{% else %}₹{{ cash }}{% endif %}</b></div></div>
+{% if months %}<h2>Monthly</h2><div class="pf-scroll"><table class="pf-table cards"><thead><tr><th>Month</th><th>Revenue</th><th>Expenses</th><th>Profit / loss</th></tr></thead><tbody>{% for m in months %}<tr><td data-label="Month">{{ m.month|date:"M Y" }}</td><td data-label="Revenue">₹{{ m.revenue }}</td><td data-label="Expenses">₹{{ m.expenses }}</td><td data-label="Profit / loss">₹{{ m.profit }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<h2>Add entry</h2><form method="post">{% csrf_token %}{{ form.non_field_errors }}<div class="fg">{% for f in form %}<div>{{ f.label_tag }}{{ f }}{{ f.errors }}</div>{% endfor %}</div><button class="pf-btn">Save entry</button></form>
+<h2>History</h2>{% for e in page %}<div class="fg"><div>{{ e.date }} · {{ e.get_kind_display }} · {{ e.category }}<b>₹{{ e.amount }}</b>{{ e.party }} {{ e.reference }}
+{% if e.reversed_at %}<p>Reversed: {{ e.reversal_reason }}</p>{% else %}<form method="post" action="{% url 'platform:finance_reverse' e.pk %}">{% csrf_token %}<input class="pf-input" name="reason" required placeholder="Reason for reversal"><button class="pf-btn sm ghost">Reverse</button></form>{% endif %}</div></div>{% empty %}<p class="pf-empty">No entries.</p>{% endfor %}
+{% include "platform/_pager.html" %}
+{% endblock %}

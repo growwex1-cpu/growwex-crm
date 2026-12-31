@@ -1,0 +1,30 @@
+
+[dashboard.js] Chart.js loads only near the viewport
+  PASS  no chart canvases (empty state) -> the library is never requested
+  PASS  canvases present but not near the viewport -> NO script injected
+  PASS  chart nears viewport -> one script injected with the configured src, then both charts drawn
+  PASS  IntersectionObserver fires twice -> still only one script (observer disconnected)
+  PASS  script fails -> error + Retry shown, table fallback unaffected; Retry loads again and succeeds
+  PASS  library already on the page -> no extra download
+  PASS  no IntersectionObserver (old browser) -> loads after the load event instead
+  PASS  trend table is still built without Chart.js
+
+[lazy_widgets.js] cards fetched when near the viewport
+  PASS  nothing is fetched until the card nears the viewport (250px margin)
+  PASS  near viewport -> one same-origin fetch, HTML inserted, state ready, widget-loaded event, unobserved
+  PASS  503 -> "busy" message with Retry; Retry succeeds
+  PASS  403 -> access message, NO retry button (never hammer a forbidden endpoint)
+  PASS  network failure -> generic error + Retry
+  PASS  no IntersectionObserver -> loads after the page load event
+  PASS  page without widgets (non-admin) -> script does nothing
+
+[load_more.js] append next page, never duplicate
+  PASS  JavaScript on -> the button is revealed; page links stay for no-JS
+  PASS  click -> fetch(next url) with fetch header; new rows appended; event + range + next url updated; pager hidden
+  PASS  DUPLICATES are skipped (a new lead shifted the offsets so id 2 comes back)
+  PASS  last page (empty next url) -> button hidden and "All N loaded"
+  PASS  server busy (503) -> message, button stays usable, retry appends
+  PASS  double click while loading -> a single request
+  PASS  page without the markup (e.g. one page of results) -> no-op
+
+22 passed, 0 failed

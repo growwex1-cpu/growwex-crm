@@ -1,0 +1,12 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Users · {{ org.name }}{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Users · {{ org.name }}</h1><a class="pf-btn ghost" href="{% url 'platform:organisation_detail' org.pk %}">← Organisation</a></div>
+{% if created %}<div class="pf-msg success"><b>Shown once:</b> <code>{{ created.username }}</code> / <code>{{ created.password }}</code></div>{% endif %}
+<details class="pf-panel"><summary>Add an organisation admin</summary><form method="post" class="pf-form">{% csrf_token %}{% for f in form %}{% include "platform/_field.html" %}{% endfor %}<button class="pf-btn" type="submit">Create admin</button></form></details>
+{% if page %}<div class="pf-scroll"><table class="pf-table cards"><thead><tr><th>User</th><th>E-mail</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
+{% for m in page %}<tr><td data-label="User"><b>{{ m.user.get_full_name|default:m.user.username }}</b><div class="mut">{{ m.user.username }}</div></td><td data-label="E-mail">{{ m.user.email }}</td><td data-label="Role">{{ m.get_org_role_display }}</td><td data-label="Status"><span class="pf-badge {% if m.is_active %}active{% else %}suspended{% endif %}">{% if m.is_active %}Active{% else %}Disabled{% endif %}</span></td>
+<td data-label="" class="pf-actions"><form method="post" action="{% url 'platform:membership_action' m.pk 'toggle_admin' %}" data-confirm="Change the organisation role of {{ m.user.username }}?">{% csrf_token %}<button class="pf-btn sm ghost">{% if m.org_role == 'admin' %}Make member{% else %}Make admin{% endif %}</button></form>
+<form method="post" action="{% url 'platform:membership_action' m.pk 'toggle_active' %}" data-confirm="{% if m.is_active %}Disable{% else %}Enable{% endif %} {{ m.user.username }}?">{% csrf_token %}<button class="pf-btn sm {% if m.is_active %}warn{% endif %}">{% if m.is_active %}Disable{% else %}Enable{% endif %}</button></form></td></tr>{% endfor %}
+</tbody></table></div>{% include "platform/_pager.html" %}{% else %}<p class="pf-empty">This organisation has no users yet.</p>{% endif %}
+{% endblock %}

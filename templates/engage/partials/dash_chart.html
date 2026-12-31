@@ -1,0 +1,35 @@
+{% load ui %}{# include with: c (a chart dict from engage.dashboard), wide (optional) #}
+<section class="eg-card eg-chart" aria-labelledby="chart-{{ c.key }}">
+  <div class="eg-card-head">
+    <div><h2 id="chart-{{ c.key }}">{{ c.title }}</h2><p class="eg-faint">{{ c.subtitle }}{% if c.state == 'live' %} &middot; {{ range.label }}{% endif %}</p></div>
+    {% if c.state == 'coming_soon' %}<span class="eg-badge eg-badge-plain">Coming soon</span>
+    {% elif c.state == 'not_connected' %}<span class="eg-badge eg-badge-warning">Not connected</span>
+    {% elif c.state == 'restricted' %}<span class="eg-badge eg-badge-info">Restricted</span>
+    {% elif c.state == 'error' %}<span class="eg-badge eg-badge-danger">Unavailable</span>{% endif %}
+  </div>
+  <div class="eg-card-body">
+    {% if c.chart and c.chart.total %}
+      <div class="eg-chart-wrap">
+        <div class="eg-chart-axis"><span>{{ c.chart.top }}</span><span>0</span></div>
+        <div class="eg-chart-plot">
+          <svg viewBox="0 0 {{ c.chart.vb_width }} 100" preserveAspectRatio="none" role="img" aria-label="{{ c.title }}: {{ c.chart.total }} in total, {{ range.label }}" focusable="false">
+            <line class="eg-chart-grid" x1="0" y1="0" x2="{{ c.chart.vb_width }}" y2="0"/><line class="eg-chart-grid" x1="0" y1="50" x2="{{ c.chart.vb_width }}" y2="50"/><line class="eg-chart-grid" x1="0" y1="100" x2="{{ c.chart.vb_width }}" y2="100"/>
+            {% for b in c.chart.bars %}<rect class="eg-bar" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="1"><title>{{ b.title }}</title></rect>{% endfor %}
+          </svg>
+          <div class="eg-chart-x"><span>{{ c.chart.first }}</span><span>{{ c.chart.last }}</span></div>
+        </div>
+      </div>
+      <p class="eg-faint" style="margin-top:10px">{{ c.chart.total }} in total</p>
+      <details class="eg-chart-data"><summary>View as table</summary>
+        <div class="eg-table-wrap"><table class="eg-table"><thead><tr><th scope="col">Period</th><th scope="col">Count</th></tr></thead><tbody>
+          {% for r in c.chart.rows %}<tr><td data-label="Period">{{ r.label }}</td><td data-label="Count">{{ r.value }}</td></tr>{% endfor %}
+        </tbody></table></div>
+      </details>
+    {% else %}
+      <div class="eg-chart-empty">
+        <span class="eg-empty-icon" aria-hidden="true">{% icon c.icon 'eg-icon' %}</span>
+        <p>{% if c.message %}{{ c.message }}{% else %}No data yet.{% endif %}</p>
+      </div>
+    {% endif %}
+  </div>
+</section>

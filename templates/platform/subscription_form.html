@@ -1,0 +1,9 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Assign package{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Assign package · {{ org.name }}</h1><a class="pf-btn ghost" href="{% url 'platform:organisation_detail' org.pk %}">Cancel</a></div>
+<p class="mut">Current: {% if current %}<b>{{ current.package.name }}</b> ({{ current.get_status_display }}), {{ used }} of {{ current.user_limit }} users in use.{% else %}no live subscription.{% endif %} Saving ends the current one and records the new assignment; history is kept.</p>
+<form method="post" class="pf-form" data-confirm="Replace the current subscription of {{ org.name }}?">{% csrf_token %}
+ {% for f in form %}{% include "platform/_field.html" %}{% endfor %}
+ <div class="pf-row"><button class="pf-btn" type="submit">Assign package</button></div></form>
+{% endblock %}

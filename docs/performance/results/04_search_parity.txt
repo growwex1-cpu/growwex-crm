@@ -1,0 +1,1 @@
+search parity OK: 1144 scores + 26 rankings identical between Python and JavaScript

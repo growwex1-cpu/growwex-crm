@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Requirements · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Requirements &amp; form fields</h1>
+  <p>What staff can pick on <strong>Add New Lead</strong>, the extra questions each one asks, and which Google Sheet tab each category goes to. Changes apply immediately; leads already saved keep their details.</p></div>
+
+<div class="admin-toolbar">
+  <div class="actions">
+    <a class="btn-primary btn-inline" href="{% url 'requirement_category_new' %}">+ Category</a>
+    <a class="btn-secondary btn-inline" href="{% url 'requirement_new' %}">+ Requirement</a>
+    <a class="btn-secondary btn-inline" href="{% url 'requirement_field_new' %}">+ Form field</a>
+  </div>
+  <a class="link" href="?all={% if show_off %}0{% else %}1{% endif %}">{% if show_off %}Hide disabled items{% else %}Show disabled items{% endif %}</a>
+</div>
+
+{% if unlinked %}<div class="alert alert-info">{{ unlinked }} older lead{{ unlinked|pluralize }} {{ unlinked|pluralize:"has,have" }} a free-text requirement that does not match this list. {{ unlinked|pluralize:"It is,They are" }} left as saved and written to the default tab. Add or rename a requirement to match to link them on next edit.</div>{% endif %}
+
+{% for b in blocks %}
+<section class="panel req-cat">
+  <div class="req-cat-head">
+    <div>
+      <h2>{{ b.category.name }} {% if not b.category.is_active %}<span class="chip chip-off">Disabled</span>{% endif %}</h2>
+      <div class="muted">Sheet tab: <strong>{{ b.category.sheet_tab }}</strong> · {{ b.category.lead_count }} lead{{ b.category.lead_count|pluralize }}{% if b.category.name_hi %} · {{ b.category.name_hi }}{% endif %}</div>
+    </div>
+    <div class="row-actions">
+      <a class="btn-secondary btn-sm" href="{% url 'requirement_category_edit' b.category.pk %}">Edit</a>
+      <a class="btn-secondary btn-sm" href="{% url 'requirement_new' %}?category={{ b.category.pk }}">+ Requirement</a>
+      <a class="btn-secondary btn-sm" href="{% url 'requirement_field_new' %}?category={{ b.category.pk }}">+ Field</a>
+      <form method="post" action="{% url 'requirement_toggle' 'category' b.category.pk %}">{% csrf_token %}<button class="btn-secondary btn-sm" type="submit">{% if b.category.is_active %}Disable{% else %}Enable{% endif %}</button></form>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead><tr><th>Order</th><th>Requirement</th><th>Amount</th><th>Calling on behalf of</th><th>Questions</th><th>Leads</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for r in b.requirements %}
+      <tr>
+        <td>{{ r.sort_order }}</td>
+        <td><strong>{{ r.name }}</strong>{% if r.name_hi %}<div class="muted">{{ r.name_hi }}</div>{% endif %}</td>
+        <td>{% if r.amount_required %}Required{% else %}Optional{% endif %}</td>
+        <td>{% if r.calling_required %}Required{% else %}Optional{% endif %}</td>
+        <td>{{ r.field_count }} specific</td>
+        <td>{{ r.lead_count }}</td>
+        <td>{% if r.is_active %}<span class="chip chip-ok">Active</span>{% else %}<span class="chip chip-off">Disabled</span>{% endif %}</td>
+        <td><div class="row-actions">
+          <a class="btn-secondary btn-sm" href="{% url 'requirement_edit' r.pk %}">Edit</a>
+          <a class="btn-secondary btn-sm" href="{% url 'requirement_field_new' %}?category={{ b.category.pk }}&requirement={{ r.pk }}">+ Field</a>
+          <form method="post" action="{% url 'requirement_toggle' 'requirement' r.pk %}">{% csrf_token %}<button class="btn-secondary btn-sm" type="submit">{% if r.is_active %}Disable{% else %}Enable{% endif %}</button></form>
+        </div></td>
+      </tr>
+      {% empty %}<tr><td colspan="8" class="muted">No requirements{% if not show_off %} (active){% endif %} in this category.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if b.fields %}
+  <div class="table-scroll" style="border-top:1px solid var(--border);">
+    <table class="data-table">
+      <thead><tr><th>Order</th><th>Question</th><th>Type</th><th>Asked for</th><th>Required</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for f in b.fields %}
+      <tr>
+        <td>{{ f.sort_order }}</td><td><strong>{{ f.label }}</strong>{% if f.sheet_column %}<div class="muted">Column: {{ f.sheet_column }}</div>{% endif %}</td>
+        <td>{{ f.get_field_type_display }}</td>
+        <td>{% if f.requirement %}{{ f.requirement.name }}{% else %}Whole category{% endif %}</td>
+        <td>{% if f.required %}Yes{% else %}No{% endif %}</td>
+        <td>{% if f.is_active %}<span class="chip chip-ok">Active</span>{% else %}<span class="chip chip-off">Disabled</span>{% endif %}</td>
+        <td><div class="row-actions">
+          <a class="btn-secondary btn-sm" href="{% url 'requirement_field_edit' f.pk %}">Edit</a>
+          <form method="post" action="{% url 'requirement_toggle' 'field' f.pk %}">{% csrf_token %}<button class="btn-secondary btn-sm" type="submit">{% if f.is_active %}Disable{% else %}Enable{% endif %}</button></form>
+          <form method="post" action="{% url 'requirement_field_delete' f.pk %}" class="js-confirm" data-confirm-title="Delete this field?" data-confirm-message="Delete “{{ f.label }}”? Answers already saved on leads are kept." data-confirm-label="Delete">{% csrf_token %}<button class="btn-danger btn-sm" type="submit">Delete</button></form>
+        </div></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% empty %}
+<div class="panel"><div class="panel-body muted">No categories yet. Add one to begin.</div></div>
+{% endfor %}
+{% include "partials/pagination.html" %}
+{% endblock %}

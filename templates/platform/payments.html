@@ -1,0 +1,10 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Payments{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Payments</h1></div>
+<p class="pf-msg">Billing is tracked from subscriptions for now. No payment gateway is connected: online payments (Razorpay) are a separate phase and nothing on this page can charge anyone.</p>
+{% if page %}<div class="pf-scroll"><table class="pf-table cards"><thead><tr><th>Organisation</th><th>Package</th><th>Period</th><th>Billing state</th></tr></thead><tbody>
+{% for s in page %}<tr><td data-label="Organisation"><a href="{% url 'platform:organisation_detail' s.organization_id %}">{{ s.organization.name }}</a></td><td data-label="Package">{{ s.package.name }}</td><td data-label="Period">{{ s.start_date|date:"d M Y" }} → {% if s.expiry_date %}{{ s.expiry_date|date:"d M Y" }}{% else %}open{% endif %}</td>
+<td data-label="Billing state">{% if s.status == 'trial' %}Trial{% elif s.expiry_date and s.expiry_date < today %}<span class="pf-badge suspended">Renewal due</span>{% elif s.expiry_date %}Paid period running{% else %}No expiry{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% include "platform/_pager.html" %}
+{% else %}<p class="pf-empty">No subscriptions to bill yet.</p>{% endif %}
+{% endblock %}

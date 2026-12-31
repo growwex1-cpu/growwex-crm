@@ -1,0 +1,15 @@
+{% extends "auth/auth_base.html" %}
+{% load static ui %}
+{% block title %}Recovery codes · {{ BRAND.product }}{% endblock %}
+{% block auth_content %}
+<div class="auth-heading"><h1>Save your recovery codes</h1><p>Each code works <b>once</b> if you lose your device. They are shown <b>only once</b>; we keep only a hash.</p></div>
+{% if codes %}<ul class="auth-codes" data-codes data-no-store>{% for c in codes %}<li>{{ c }}</li>{% endfor %}</ul>
+<div class="auth-pair"><button type="button" class="btn-secondary" data-copy-codes hidden>Copy codes</button><button type="button" class="btn-secondary" data-download-codes hidden>Download .txt</button></div>
+<p class="field-hint" role="status" data-codes-status></p>
+{% else %}<p class="alert alert-error">The codes were already shown. If you did not save them, create a new set.</p>{% endif %}
+<form method="post">{% csrf_token %}
+  <label class="checkbox-row"><input type="checkbox" name="saved" value="1"><span>I have saved these codes somewhere safe</span></label>
+  <button class="btn-primary auth-submit" type="submit">Finish setup</button>
+  {% if not codes %}<button class="btn-link" type="submit" name="new" value="1">Create new codes</button>{% endif %}
+</form>
+{% endblock %}

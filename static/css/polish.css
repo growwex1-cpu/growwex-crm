@@ -1,0 +1,74 @@
+/* Growwex shared refinement layer. Loaded last. Solid colours only. */
+
+/* cards, headings, motion */
+.page .panel,.page .card,.page .kpi,.page .pf-card{border-radius:var(--radius-lg);box-shadow:var(--shadow-card)}
+.page-header h1,.page-head h1{font-family:var(--font-display);letter-spacing:-.015em;overflow-wrap:anywhere}
+.page .btn-primary,.page .btn-secondary,.page .btn-danger,.page .btn-ghost,.page .pf-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background-color .15s,border-color .15s,box-shadow .15s}
+.page .data-table tbody tr{transition:background-color .12s}
+.page .data-table tbody tr:hover{background:var(--ink-50)}
+
+/* one empty state */
+.page .empty-state,.eg-main .eg-empty{border:1px dashed var(--border-strong);border-radius:var(--radius-lg);background:var(--surface)}
+.page .card .empty-state{border:0}
+
+/* dashboard */
+.segmented a{display:inline-flex;align-items:center;justify-content:center;min-height:36px}
+.kpi{min-width:0;transition:box-shadow .15s,border-color .15s}
+.quick a{min-height:48px}
+.fu-summary a{border:1px solid var(--border)}
+.team li{padding-bottom:10px;border-bottom:1px solid var(--border)}
+.team li:last-child{border-bottom:0;padding-bottom:0}
+
+/* touch: phones and tablets */
+@media (max-width:1024px){
+  .page :is(.btn-primary,.btn-secondary,.btn-danger,.btn-ghost,.pf-btn),
+  .page select,.page input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]),
+  .eg-main :is(.eg-btn,.eg-input,.eg-select){min-height:44px}
+  .page button.link{min-height:44px;display:inline-flex;align-items:center}
+  .page input[type=file]{padding-block:8px}
+  .segmented a{min-height:40px}
+  .sidebar .nav-link,.sidebar .nav-sublink{min-height:44px}
+}
+@media (max-width:767px){
+  /* 16px stops iOS zooming into a focused field; scroll-margin keeps it clear of the bars */
+  .page input,.page select,.page textarea,.eg-main :is(.eg-input,.eg-select,.eg-textarea){font-size:16px;scroll-margin:96px 0 120px}
+  .page{overflow-wrap:break-word}
+  .page img,.page canvas,.page svg{max-width:100%}
+  .dash-hero-actions,.dash-hero-actions .segmented{width:100%}
+  .dash-hero-actions .segmented a{flex:1}
+  .kpi{padding:14px;gap:6px}
+  .kpi-grid{gap:10px}
+  .kpi-icon{width:30px;height:30px}
+  .chart-box{height:220px}
+  .card{padding:16px}
+  .dash-band .card{content-visibility:auto;contain-intrinsic-size:auto 320px}
+  /* the on-screen keyboard is open: give the form the space */
+  body.kb-open .bottom-nav,body.kb-open .qa-fab,body.kb-open .qa-menu{display:none}
+}
+
+/* Engage AI narrow screens */
+.eg-main,.eg-main :is(.eg-stack,.eg-grid,.eg-card,.eg-card-body,.eg-field){min-width:0;max-width:100%}
+@media (max-width:480px){
+  .eg-main .eg-grid{grid-template-columns:minmax(0,1fr)}
+  .eg-main :is(.eg-copy,.eg-card-head){flex-wrap:wrap}
+  .eg-main .eg-dl{grid-template-columns:minmax(0,1fr)}
+  .eg-main :is(.eg-dl dd,.eg-hint,.eg-faint){overflow-wrap:anywhere}
+}
+
+/* hidden stays hidden, whatever display a button rule above sets */
+.page [hidden]{display:none !important}
+
+/* collapsible list filters (phones) */
+.page .filter-toggle{display:none}
+@media (max-width:767px){
+  .page .filter-toggle{display:flex;width:100%;margin-bottom:10px}
+  .page form.filters-closed .filter-grid > :not(.filter-search){display:none}
+  .page form.filters-closed > details{display:none}
+  /* settings: one scrollable row of tabs instead of three wrapped lines */
+  .page .settings-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0}
+  .page .settings-nav a{flex:none;white-space:nowrap}
+}
+@media (max-width:480px){.eg-main :is(p,li,code,a,dd,.eg-alert){overflow-wrap:anywhere;min-width:0}}
+
+/* number + call + WhatsApp stay on one line inside their own column (the table already scrolls sideways) */
+@media (min-width:768px){.page .data-table td:has(> .call-actions){white-space:nowrap}.page .data-table td > .call-actions{flex-wrap:nowrap}}

@@ -1,0 +1,16 @@
+{# Reusable SEO head block for PUBLIC pages: {% include "seo/meta.html" with seo=seo %}  (seo = engage.seo.build_meta(...)) #}
+<title>{{ seo.title }}</title>
+<meta name="description" content="{{ seo.description }}">
+<meta name="robots" content="{{ seo.robots }}">
+<link rel="canonical" href="{{ seo.canonical }}">
+<meta property="og:type" content="{{ seo.og_type }}">
+<meta property="og:site_name" content="{{ seo.site_name }}">
+<meta property="og:title" content="{{ seo.title }}">
+<meta property="og:description" content="{{ seo.description }}">
+<meta property="og:url" content="{{ seo.canonical }}">
+{% if seo.image %}<meta property="og:image" content="{{ seo.image }}">{% endif %}
+<meta name="twitter:card" content="{% if seo.image %}summary_large_image{% else %}summary{% endif %}">
+<meta name="twitter:title" content="{{ seo.title }}">
+<meta name="twitter:description" content="{{ seo.description }}">
+{% if seo.image %}<meta name="twitter:image" content="{{ seo.image }}">{% endif %}
+{% if seo.schema_json %}<script nonce="{{ request.csp_nonce }}" type="application/ld+json">{{ seo.schema_json }}</script>{% endif %}

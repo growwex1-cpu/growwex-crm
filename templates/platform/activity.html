@@ -1,0 +1,12 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Platform Activity{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Platform activity</h1></div>
+<form class="pf-filters" method="get"><input class="pf-input" name="q" value="{{ q }}" placeholder="Search detail or person">
+ <select class="pf-input" name="action"><option value="">All actions</option>{% for a in actions %}<option value="{{ a }}" {% if action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+ <select class="pf-input" name="org"><option value="">All organisations</option>{% for o in orgs %}<option value="{{ o.pk }}" {% if org_id == o.pk|stringformat:"s" %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select>
+ <button class="pf-btn" type="submit">Apply</button>{% if q or action or org_id %}<a class="pf-btn ghost" href="{% url 'platform:activity' %}">Clear</a>{% endif %}</form>
+{% if page %}<div class="pf-scroll"><table class="pf-table cards"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Organisation</th><th>Detail</th><th>IP</th></tr></thead><tbody>
+{% for r in page %}<tr><td data-label="When">{{ r.at|date:"d M Y H:i" }}</td><td data-label="Who">{{ r.actor|default:"system" }}</td><td data-label="Action">{{ r.action }}</td><td data-label="Organisation">{{ r.organization|default:"-" }}</td><td data-label="Detail">{{ r.detail }}</td><td data-label="IP">{{ r.ip|default:"" }}</td></tr>{% endfor %}</tbody></table></div>{% include "platform/_pager.html" %}
+{% else %}<p class="pf-empty">No activity matches.</p>{% endif %}
+{% endblock %}

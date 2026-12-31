@@ -1,0 +1,4 @@
+Final verification phase run on 2026-11-25T10:43Z
+Python Python 3.12.3 | Node v22.23.5
+Django importable: ModuleNotFoundError: No module named 'django'
+pip install Django: ERROR: No matching distribution found for Django

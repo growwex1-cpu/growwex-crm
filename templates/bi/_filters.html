@@ -1,0 +1,16 @@
+<form method="get" class="bi-filters" id="biFilters" aria-label="Report filters">
+  {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+  <div class="bi-filter-grid">
+    <label>From<input type="date" name="from" value="{{ f.start|date:'Y-m-d' }}" required></label>
+    <label>To<input type="date" name="to" value="{{ f.end|date:'Y-m-d' }}" required></label>
+    <label>Staff member<select name="staff"><option value="">All staff</option>{% for u in staff_members %}<option value="{{ u.pk }}" {% if f.staff == u.pk %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></label>
+    <label>Lead status<select name="status"><option value="">All statuses</option>{% for key, label in status_choices %}<option value="{{ key }}" {% if f.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Lead source<select name="source"><option value="">All sources</option>{% for s in sources %}<option value="{{ s }}" {% if f.source == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <label>Trend by<select name="grain"><option value="day" {% if f.grain == "day" %}selected{% endif %}>Day</option><option value="week" {% if f.grain == "week" %}selected{% endif %}>Week</option><option value="month" {% if f.grain == "month" %}selected{% endif %}>Month</option></select></label>
+  </div>
+  <div class="bi-filter-actions">
+    <div class="bi-presets" role="group" aria-label="Quick ranges">{% for label, qs in presets %}<a href="?{% if view %}view={{ view }}&amp;{% endif %}{{ qs }}">{{ label }}</a>{% endfor %}</div>
+    <div class="bi-filter-buttons"><button type="submit" class="btn-primary btn-sm">Apply</button><a class="btn-secondary btn-sm" href="{{ request.path }}{% if view %}?view={{ view }}{% endif %}">Reset</a></div>
+  </div>
+  <p class="bi-scope">Showing leads created {{ report.period.label }}. Status and source filters apply to leads; the staff filter follows each record's assigned owner.</p>
+</form>

@@ -1,0 +1,12 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Users{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Users</h1></div>
+<form class="pf-filters" method="get"><input class="pf-input" name="q" value="{{ q }}" placeholder="Search name, username, e-mail">
+ <select class="pf-input" name="org"><option value="">All organisations</option>{% for o in orgs %}<option value="{{ o.pk }}" {% if org_id == o.pk|stringformat:"s" %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select>
+ <select class="pf-input" name="role"><option value="">All roles</option><option value="admin" {% if role == 'admin' %}selected{% endif %}>Organisation admins</option><option value="member" {% if role == 'member' %}selected{% endif %}>Members</option></select>
+ <button class="pf-btn" type="submit">Apply</button>{% if q or org_id or role %}<a class="pf-btn ghost" href="{% url 'platform:users' %}">Clear</a>{% endif %}</form>
+{% if page %}<div class="pf-scroll"><table class="pf-table cards"><thead><tr><th>User</th><th>E-mail</th><th>Organisation</th><th>Role</th><th>Status</th></tr></thead><tbody>
+{% for m in page %}<tr><td data-label="User"><b>{{ m.user.get_full_name|default:m.user.username }}</b><div class="mut">{{ m.user.username }}</div></td><td data-label="E-mail">{{ m.user.email }}</td><td data-label="Organisation"><a href="{% url 'platform:organisation_users' m.organization_id %}">{{ m.organization.name }}</a></td><td data-label="Role">{{ m.get_org_role_display }}</td><td data-label="Status">{% if m.is_active %}Active{% else %}Disabled{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% include "platform/_pager.html" %}{% else %}<p class="pf-empty">No users match.</p>{% endif %}
+{% endblock %}

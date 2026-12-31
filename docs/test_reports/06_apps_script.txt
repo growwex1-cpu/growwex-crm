@@ -1,0 +1,18 @@
+ALL TESTS PASSED
+  PASS  colour goes to the named tab only (same Lead ID can exist on another tab)
+  PASS  Approved=green, Rejected=red, Processing=yellow on a non-default tab
+  PASS  unknown tab -> clear error, no colouring anywhere
+  PASS  lead missing on the named tab -> NOT_FOUND (n8n then fails + retries)
+  PASS  legacy call without sheet_tab still colours the first tab
+  PASS  purge refuses while the new tab does not have the row yet (never deletes the only copy)
+  PASS  purge removes exactly that Lead ID from the old tab (KM-10 untouched, header untouched)
+  PASS  purge is idempotent (second call removes 0 and still ok)
+  PASS  purge of a tab that no longer exists is ok (nothing to remove)
+  PASS  purge needs the secret, an id and a tab; same-tab purge refused
+  PASS  setupTabs: Sheet1 renamed to Loans, headers renamed, Category/Details appended, data row untouched
+  PASS  setupTabs: all six tabs exist with the standard header
+  PASS  setupTabs is idempotent (second run changes nothing)
+  PASS  after setup the old workflow-style call (no tab) and the new tabbed call both colour the migrated row
+  PASS  recolourAllRows covers every lead tab and skips headers
+
+15 multi-tab tests passed

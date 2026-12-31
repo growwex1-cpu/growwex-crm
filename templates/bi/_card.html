@@ -1,0 +1,6 @@
+{# usage: include with title, chart (data-chart name), size (span class), note #}
+<section class="bi-card {{ size|default:'span-6' }}" aria-labelledby="t-{{ chart }}">
+  <header><h2 id="t-{{ chart }}">{{ title }}</h2>{% if note %}<p>{{ note }}</p>{% endif %}</header>
+  <div class="bi-chart {{ tall|default:'' }}"><canvas data-chart="{{ chart }}" role="img" aria-label="{{ title }}"></canvas></div>
+  <div class="bi-empty" hidden>No data for this selection.</div>
+</section>

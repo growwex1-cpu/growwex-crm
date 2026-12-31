@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Performance Analytics · {{ BRAND.product }}{% endblock %}
+{% block extra_head %}{% include "bi/_head.html" %}{% endblock %}
+{% block content %}
+<div class="page-header bi-header">
+  <div>
+    <h1>Performance analytics</h1>
+    <p>Business intelligence across leads, staff, follow-ups and contacts · {{ report.period.label }}</p>
+  </div>
+  <div class="bi-live" role="status"><span class="bi-dot" aria-hidden="true"></span><span>Updated <b id="biUpdated">{{ report.generated_at }}</b></span></div>
+</div>
+
+<nav class="bi-tabs" aria-label="Analytics sections">
+  <a href="?view=overview&amp;{{ filter_qs }}" {% if view == "overview" %}aria-current="page"{% endif %}>Executive overview</a>
+  <a href="?view=staff&amp;{{ filter_qs }}" {% if view == "staff" %}aria-current="page"{% endif %}>Staff analytics</a>
+  <a href="?view=trends&amp;{{ filter_qs }}" {% if view == "trends" %}aria-current="page"{% endif %}>Business trends</a>
+  <a href="{% url 'document_analytics' %}" class="bi-tab-link">Document report →</a>
+  <a href="{% url 'reports' %}?{{ filter_qs }}" class="bi-tab-link">Reports &amp; downloads →</a>
+</nav>
+
+{% include "bi/_filters.html" %}
+
+{% if view == "overview" %}
+  {% with k=report.kpis r=report.kpis.rates %}
+  <section class="bi-exec" aria-label="Executive summary">
+    <article class="bi-kpi" data-kpi="total_leads"><h3>Lead generation</h3><div class="bi-kpi-value" data-kpi-value>{{ k.total_leads }}</div><div class="bi-kpi-meta">{% if k.delta.total_leads != None %}<span class="bi-delta {% if k.delta.total_leads > 0 %}up{% elif k.delta.total_leads < 0 %}down{% endif %}">{{ k.delta.total_leads }}%</span> <span class="bi-sub">vs previous period ({{ k.prev.total_leads }})</span>{% else %}<span class="bi-sub">no prior-period data to compare</span>{% endif %}</div></article>
+    <article class="bi-kpi"><h3>Lead → approved</h3><div class="bi-kpi-value">{% if r.lead_to_approved != None %}{{ r.lead_to_approved }}%{% else %}—{% endif %}</div><div class="bi-kpi-meta"><span class="bi-sub">{{ k.approved }} of {{ k.total_leads }} leads</span></div></article>
+    <article class="bi-kpi"><h3>Approval rate</h3><div class="bi-kpi-value">{% if r.approval_rate != None %}{{ r.approval_rate }}%{% else %}—{% endif %}</div><div class="bi-kpi-meta"><span class="bi-sub">{{ k.approved }} approved · {{ k.rejected }} rejected</span></div></article>
+    <article class="bi-kpi"><h3>Contact rate</h3><div class="bi-kpi-value">{% if r.contact_rate != None %}{{ r.contact_rate }}%{% else %}—{% endif %}</div><div class="bi-kpi-meta"><span class="bi-sub">{{ k.contacted }} leads contacted</span></div></article>
+    <article class="bi-kpi"><h3>Follow-up efficiency</h3><div class="bi-kpi-value">{{ report.followups.completed }}</div><div class="bi-kpi-meta"><span class="bi-sub">completed · {{ report.followups.overdue }} overdue now</span></div></article>
+    <article class="bi-kpi"><h3>Contact → lead</h3><div class="bi-kpi-value">{% if report.contacts.conversion_rate != None %}{{ report.contacts.conversion_rate }}%{% else %}—{% endif %}</div><div class="bi-kpi-meta"><span class="bi-sub">{{ report.contacts.converted }} of {{ report.contacts.total_period }} contacts</span></div></article>
+    <article class="bi-kpi"><h3>Business activity</h3><div class="bi-kpi-value">{{ report.activity.total }}</div><div class="bi-kpi-meta"><span class="bi-sub">logged actions in the period</span></div></article>
+  </section>
+  {% endwith %}
+  <div class="bi-grid">
+    {% include "bi/_card.html" with title="Lead generation" chart="trend" size="span-8" note="Leads created, with the previous equal period when available" %}
+    {% include "bi/_card.html" with title="Lead status" chart="status" size="span-4" %}
+    {% include "bi/_card.html" with title="Conversion funnel" chart="funnel" size="span-6" %}
+    {% include "bi/_card.html" with title="Approval performance" chart="approvals" size="span-6" note="Leads moved to Approved / Rejected per period (status history)" %}
+    {% include "bi/_card.html" with title="Business activity" chart="activity" size="span-12" note="All logged CRM actions per period" %}
+  </div>
+{% elif view == "staff" %}
+  {% if one %}
+  <section class="bi-person" aria-label="Individual performance">
+    <h2>{{ one.name }}{% if not one.active %} <span class="badge">inactive</span>{% endif %}</h2>
+    <div class="bi-exec">
+      <article class="bi-kpi"><h3>Leads assigned</h3><div class="bi-kpi-value">{{ one.leads_assigned }}</div><div class="bi-kpi-meta"><span class="bi-sub">{{ one.leads_created }} created by them</span></div></article>
+      <article class="bi-kpi"><h3>Contacted</h3><div class="bi-kpi-value">{{ one.contacted }}</div><div class="bi-kpi-meta"><span class="bi-sub">{% if one.contact_rate != None %}{{ one.contact_rate }}% of assigned{% else %}no leads{% endif %}</span></div></article>
+      <article class="bi-kpi tone-good"><h3>Approved</h3><div class="bi-kpi-value">{{ one.approved }}</div><div class="bi-kpi-meta"><span class="bi-sub">{{ one.rejected }} rejected · rate {% if one.approval_rate != None %}{{ one.approval_rate }}%{% else %}—{% endif %}</span></div></article>
+      <article class="bi-kpi"><h3>Follow-ups</h3><div class="bi-kpi-value">{{ one.fu_done }}</div><div class="bi-kpi-meta"><span class="bi-sub">completed · {{ one.fu_overdue }} overdue</span></div></article>
+      {% if report.caps.calls %}<article class="bi-kpi"><h3>Calling</h3><div class="bi-kpi-value">{{ one.calls_total }}</div><div class="bi-kpi-meta"><span class="bi-sub">{{ one.calls_answered }} answered · {{ one.talk_label }} talk time</span></div></article>{% endif %}
+      {% if report.caps.attendance %}<article class="bi-kpi"><h3>Attendance</h3><div class="bi-kpi-value">{{ one.att_days }}</div><div class="bi-kpi-meta"><span class="bi-sub">days · {{ one.att_hours }} h worked{% if one.att_avg_hours != None %} · {{ one.att_avg_hours }} h/day{% endif %}</span></div></article>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+  <div class="bi-grid">
+    {% include "bi/_card.html" with title="Staff comparison" chart="staff" size="span-12" tall="tall" note="Leads by assigned owner" %}
+    {% include "bi/_card.html" with title="Staff follow-ups" chart="staffFollow" size="span-6" note="Completed in the period vs overdue now" %}
+    {% include "bi/_card.html" with title="Staff approval results" chart="staffDecision" size="span-6" note="Approved and rejected leads" %}
+    {% if report.caps.calls %}{% include "bi/_card.html" with title="Calling activity" chart="staffCalls" size="span-6" note="Calls in the period (from the Android call log)" %}{% endif %}
+    {% if report.caps.attendance %}{% include "bi/_card.html" with title="Working hours" chart="staffHours" size="span-6" note="Hours worked on ended attendance days" %}{% endif %}
+  </div>
+  <section class="bi-card span-12 bi-table-card" aria-labelledby="t-staff-table">
+    <header><h2 id="t-staff-table">Staff performance table</h2><p>Lead figures follow the assigned-to owner; contacts follow the current assignee.</p></header>
+    <div class="table-scroll"><table class="data-table rt-metrics rt-title">
+      <thead><tr><th>Staff</th><th>Leads assigned</th><th>Leads created</th><th>Contacted</th><th>Interested</th><th>Not interested</th><th>Docs pending</th><th>Docs checklist complete</th><th>Processing</th><th>Approved</th><th>Rejected</th><th>Follow-ups done</th><th>Follow-ups overdue</th>{% if report.caps.calls %}<th>Calls</th><th>Talk time</th>{% endif %}{% if report.caps.attendance %}<th>Days present</th><th>Hours</th>{% endif %}</tr></thead>
+      <tbody>{% for r in staff_page.object_list %}<tr {% if not r.active %}style="opacity:.6"{% endif %}>
+        <td><a class="link" href="?view=staff&amp;{{ filter_qs }}&amp;staff={{ r.id }}">{{ r.name }}</a>{% if not r.active %} <span class="badge">inactive</span>{% endif %}</td>
+        <td>{{ r.leads_assigned }}</td><td>{{ r.leads_created }}</td><td>{{ r.contacted }}</td><td>{{ r.interested }}</td><td>{{ r.not_interested }}</td><td>{{ r.docs_pending }}</td><td>{{ r.docs_complete }}</td><td>{{ r.processing }}</td><td>{{ r.approved }}</td><td>{{ r.rejected }}</td><td>{{ r.fu_done }}</td><td>{{ r.fu_overdue }}</td>{% if report.caps.calls %}<td>{{ r.calls_total }}</td><td>{{ r.talk_label }}</td>{% endif %}{% if report.caps.attendance %}<td>{{ r.att_days }}</td><td>{{ r.att_hours }}</td>{% endif %}</tr>
+      {% empty %}<tr><td colspan="13" class="muted">No staff to report on yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "partials/pagination.html" with page=staff_page querystring=staff_qs %}
+  </section>
+  <details class="bi-legacy">
+    <summary>Combined leads + contacts table (original view)</summary>
+    <div class="table-scroll"><table class="data-table rt-metrics rt-title"><thead><tr><th>Staff</th><th>Assigned</th><th>Contacted</th><th>Interested</th><th>Not Interested</th><th>Docs Pending</th><th>Docs Complete</th><th>Meeting</th><th>Processing</th><th>Approved</th><th>Rejected</th><th>Converted</th><th>Transferred</th><th>Follow-ups due</th></tr></thead><tbody>
+    {% for r in legacy_rows %}<tr {% if not r.active %}style="opacity:.55;"{% endif %}>
+      <td><a class="link" href="{% url 'staff_detail' r.user.pk %}">{{ r.name }}</a>{% if not r.active %} <span class="badge">inactive</span>{% endif %}</td>
+      <td>{{ r.assigned }}</td><td>{{ r.contacted }}</td><td>{{ r.interested }}</td><td>{{ r.not_interested }}</td><td>{{ r.docs_pending }}</td><td>{{ r.docs_complete }}</td><td>{{ r.meeting }}</td><td>{{ r.processing }}</td><td>{{ r.approved }}</td><td>{{ r.rejected }}</td><td>{{ r.converted }}</td><td>{{ r.transferred }}</td><td>{{ r.followups }}</td></tr>
+    {% empty %}<tr><td colspan="14" class="muted">No staff to report on yet.</td></tr>{% endfor %}</tbody></table></div>
+    {% include "partials/pagination.html" with page=legacy_page querystring=legacy_qs page_param="lpage" %}
+  </details>
+{% else %}
+  <div class="bi-grid">
+    {% include "bi/_card.html" with title="Daily and monthly lead trend" chart="trend" size="span-8" note="Use “Trend by” to switch between day, week and month" %}
+    {% include "bi/_card.html" with title="Conversion rate by creation period" chart="conversion" size="span-4" note="Share of each period's leads that are Approved now" %}
+    {% include "bi/_card.html" with title="Lead status trend" chart="statusTrend" size="span-12" note="Leads created per period, by their current status" %}
+    {% include "bi/_card.html" with title="Approval trend" chart="approvals" size="span-6" note="Moves to Approved / Rejected per period (status history)" %}
+    {% include "bi/_card.html" with title="Follow-up completion" chart="completion" size="span-6" %}
+    {% include "bi/_card.html" with title="Staff productivity" chart="staffTrend" size="span-6" note="Leads created vs follow-ups completed" %}
+    {% include "bi/_card.html" with title="Contact growth" chart="contactTrend" size="span-6" note="Contacts added vs converted to leads" %}
+  </div>
+{% endif %}
+
+<div id="bi-config" data-url="{{ data_url }}" data-refresh="60" hidden></div>
+{{ report|json_script:"bi-data" }}
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'vendor/chartjs/chart.umd.js' %}"></script>
+<script src="{% static 'js/bi.js' %}"></script>
+{% endblock %}

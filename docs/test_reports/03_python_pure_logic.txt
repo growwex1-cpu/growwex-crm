@@ -1,0 +1,37 @@
+test_display_value (test_catalog_logic.Display.test_display_value) ... ok
+test_indian_grouping (test_catalog_logic.Display.test_indian_grouping) ... ok
+test_one_per_line_dedupe_keeps_commas (test_catalog_logic.Options.test_one_per_line_dedupe_keeps_commas) ... ok
+test_alias_hindi_and_category_match (test_catalog_logic.Search.test_alias_hindi_and_category_match) ... ok
+test_all_words_must_match (test_catalog_logic.Search.test_all_words_must_match) ... ok
+test_case_and_space_insensitive (test_catalog_logic.Search.test_case_and_space_insensitive) ... ok
+test_empty_query_lists_everything_in_order (test_catalog_logic.Search.test_empty_query_lists_everything_in_order) ... ok
+test_prefix_beats_substring (test_catalog_logic.Search.test_prefix_beats_substring) ... ok
+test_resolve_by_name_exact_only (test_catalog_logic.Search.test_resolve_by_name_exact_only) ... ok
+test_every_seed_requirement_resolves_by_its_own_name (test_catalog_logic.SeedData.test_every_seed_requirement_resolves_by_its_own_name) ... ok
+test_flyer_items_present (test_catalog_logic.SeedData.test_flyer_items_present) ... ok
+test_integrity (test_catalog_logic.SeedData.test_integrity) ... ok
+test_legacy_names_used_by_existing_clients_resolve (test_catalog_logic.SeedData.test_legacy_names_used_by_existing_clients_resolve) ... ok
+test_six_requested_categories_with_distinct_tabs (test_catalog_logic.SeedData.test_six_requested_categories_with_distinct_tabs) ... ok
+test_extra_columns_cannot_overwrite_core_columns (test_catalog_logic.SheetRow.test_extra_columns_cannot_overwrite_core_columns) ... ok
+test_legacy_header_names_gone_new_ones_present (test_catalog_logic.SheetRow.test_legacy_header_names_gone_new_ones_present) ... ok
+test_row_has_every_common_header_and_one_line_values (test_catalog_logic.SheetRow.test_row_has_every_common_header_and_one_line_values) ... ok
+test_illegal_chars_replaced_length_capped (test_catalog_logic.SheetTab.test_illegal_chars_replaced_length_capped) ... ok
+test_slugify_key (test_catalog_logic.SheetTab.test_slugify_key) ... ok
+test_hash_is_keyed_deterministic_and_not_the_token (test_catalog_logic.Tokens.test_hash_is_keyed_deterministic_and_not_the_token) ... ok
+test_mask_email (test_catalog_logic.Tokens.test_mask_email) ... ok
+test_new_tokens_are_long_unique_urlsafe (test_catalog_logic.Tokens.test_new_tokens_are_long_unique_urlsafe) ... ok
+test_signature_rejects_tamper_wrong_key_stale_garbage (test_catalog_logic.Tokens.test_signature_rejects_tamper_wrong_key_stale_garbage) ... ok
+test_signature_roundtrip_and_cross_language_vector (test_catalog_logic.Tokens.test_signature_roundtrip_and_cross_language_vector) ... ok
+test_amount_and_number (test_catalog_logic.ValidateFieldValue.test_amount_and_number) ... ok
+test_blank_optional_ok_blank_required_error (test_catalog_logic.ValidateFieldValue.test_blank_optional_ok_blank_required_error) ... ok
+test_control_characters_rejected (test_catalog_logic.ValidateFieldValue.test_control_characters_rejected) ... ok
+test_date_accepts_ddmmyyyy_and_iso_rejects_impossible (test_catalog_logic.ValidateFieldValue.test_date_accepts_ddmmyyyy_and_iso_rejects_impossible) ... ok
+test_select_is_case_insensitive_and_returns_canonical (test_catalog_logic.ValidateFieldValue.test_select_is_case_insensitive_and_returns_canonical) ... ok
+test_text_collapses_spaces_and_limits (test_catalog_logic.ValidateFieldValue.test_text_collapses_spaces_and_limits) ... ok
+test_unknown_type_is_an_error_not_a_pass (test_catalog_logic.ValidateFieldValue.test_unknown_type_is_an_error_not_a_pass) ... ok
+test_yesno (test_catalog_logic.ValidateFieldValue.test_yesno) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 0.014s
+
+OK

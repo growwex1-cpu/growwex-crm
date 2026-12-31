@@ -1,0 +1,38 @@
+{% extends "platform/base.html" %}
+{% load money %}
+{% block pf_title %}{{ invoice.number }}{% endblock %}
+{% block pf_content %}
+<div class="inv-head"><h1>{{ invoice.number }} <span class="inv-status is-{{ invoice.status }}">{{ invoice.status_label }}</span></h1>
+  <div class="inv-actions">
+    <a class="pf-btn" href="{% url 'platform:invoice_pdf' invoice.pk %}">Download PDF</a>
+    <a class="pf-btn ghost" href="{% url 'platform:invoice_pdf' invoice.pk %}?print=1" target="_blank" rel="noopener">Open to print</a>
+    {% if not invoice.cancelled_at %}<a class="pf-btn ghost" href="{% url 'platform:invoice_edit' invoice.pk %}">Edit</a>{% endif %}
+    <a class="pf-btn ghost" href="{% url 'platform:invoices' %}">All invoices</a>
+    {% if not invoice.cancelled_at %}<form method="post" action="{% url 'platform:invoice_email' invoice.pk %}" data-once>{% csrf_token %}<button class="pf-btn ghost" type="submit">Email invoice</button></form>{% endif %}
+    {% if razorpay_ready and not invoice.cancelled_at and invoice.balance > 0 %}<form method="post" action="{% url 'platform:invoice_payment_link' invoice.pk %}" data-once>{% csrf_token %}<button class="pf-btn ghost" type="submit">Create payment link</button></form>{% endif %}
+  </div></div>
+{% if not email_ready %}<p class="pf-card inv-warn">E-mail is not configured, so invoices and receipts cannot be e-mailed yet.</p>{% endif %}
+{% if missing %}<p class="pf-card inv-warn">Not configured yet: {{ missing|join:", " }}. These print as blank lines. <a href="{% url 'platform:invoice_settings' %}">Add invoice details</a> (then re-save this invoice).</p>{% endif %}
+<div class="pf-card">
+  <p><b>{{ invoice.bill_to.name }}</b> ({{ invoice.bill_to.code }}) · <a href="{% url 'platform:invoices' %}?customer={{ invoice.customer_id }}">Invoice history</a></p>
+  <p>{{ invoice.get_invoice_type_display }} · Dated {{ invoice.issue_date|date:"d M Y" }} · Due {{ invoice.due_date|date:"d M Y" }}</p>
+</div>
+<div class="pf-scroll"><table class="pf-table"><thead><tr><th>Description</th><th>Plan</th><th>Duration</th><th>Qty</th><th>Unit price</th><th>Discount</th><th>Amount</th></tr></thead>
+<tbody>{% for i in items %}<tr><td>{{ i.description }}</td><td>{{ i.plan }}</td><td>{{ i.duration }}</td><td>{{ i.quantity }}</td><td>₹{{ i.unit_price|inr }}</td><td>₹{{ i.discount|inr }}</td><td>₹{{ i.amount|inr }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="pf-card inv-totals">
+  <p><span>Subtotal</span><b>₹{{ invoice.subtotal|inr }}</b></p><p><span>Discount</span><b>₹{{ invoice.discount_total|inr }}</b></p>
+  {% if invoice.tax_amount %}<p><span>Tax ({{ invoice.tax_rate }}%)</span><b>₹{{ invoice.tax_amount|inr }}</b></p>{% endif %}
+  <p class="inv-total"><span>Total</span><b>₹{{ invoice.total|inr }}</b></p><p><span>Paid</span><b>₹{{ invoice.amount_paid|inr }}</b></p><p><span>Balance due</span><b>₹{{ invoice.balance|inr }}</b></p>
+</div>
+<h2>Payment receipts</h2>
+<div class="pf-scroll"><table class="pf-table"><thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th><th></th></tr></thead>
+<tbody>{% for r in payments %}<tr><td>{{ r.receipt_number }}</td><td>{{ r.paid_on|date:"d M Y" }}</td><td>{{ r.get_method_display }}</td><td>{{ r.reference }}</td><td>₹{{ r.amount|inr }}</td>
+<td>{% if r.reversed_at %}Reversed{% else %}<form method="post" action="{% url 'platform:invoice_receipt_email' invoice.pk r.pk %}" data-once>{% csrf_token %}<button class="pf-btn ghost" type="submit">Email receipt</button></form><form method="post" action="{% url 'platform:invoice_payment_reverse' invoice.pk r.pk %}" data-confirm="Reverse this receipt?">{% csrf_token %}<button class="pf-btn ghost" type="submit">Reverse</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">No payments recorded.</td></tr>{% endfor %}</tbody></table></div>
+{% if not invoice.cancelled_at and invoice.balance > 0 %}
+<form method="post" action="{% url 'platform:invoice_payment_add' invoice.pk %}" class="pf-card inv-grid">{% csrf_token %}
+  {% for f in pay_form %}<label>{{ f.label }}{{ f }}</label>{% endfor %}<button class="pf-btn" type="submit">Record payment</button></form>
+{% endif %}
+{% if not invoice.cancelled_at %}<form method="post" action="{% url 'platform:invoice_delete' invoice.pk %}" data-confirm="{% if payments %}Cancel this invoice?{% else %}Delete this invoice permanently?{% endif %}">{% csrf_token %}
+  <button class="pf-btn danger" type="submit">{% if payments %}Cancel invoice{% else %}Delete invoice{% endif %}</button></form>{% endif %}
+{% endblock %}

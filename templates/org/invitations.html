@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Invitations · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Invite staff</h1><p>Each link works once, expires in 3 days and creates a staff account in your organisation only.</p></div>
+<div class="panel" style="padding:16px">
+  <form method="post" novalidate>{% csrf_token %}
+    <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label> {{ form.email }}
+    {% if form.email.errors %}<p class="field-error" role="alert">{{ form.email.errors|striptags }}</p>{% endif %}
+    <button class="btn-primary btn-inline" type="submit">Create invitation</button></form>
+  {% if link %}<p role="status"><b>Share this link privately (shown only now):</b><br><code style="word-break:break-all" data-invite-link>{{ link }}</code></p>{% endif %}
+</div>
+<div class="panel" style="padding:16px;margin-top:14px"><h2>Recent invitations</h2>
+  {% for r in rows %}<p style="overflow-wrap:anywhere">{{ r.email }} · <b>{{ r.state }}</b> · {{ r.created_at|date:"d M Y" }}
+  {% if r.state == "Pending" %}<form method="post" action="{% url 'orgadmin:invitation_revoke' r.pk %}" style="display:inline">{% csrf_token %}<button class="link" type="submit">Revoke</button></form>{% endif %}</p>
+  {% empty %}<p>No invitations yet.</p>{% endfor %}
+</div>
+{% endblock %}

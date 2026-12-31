@@ -1,0 +1,5 @@
+<fieldset class="inv-item" data-item>
+  {% if item.non_field_errors %}<p class="pf-err">{{ item.non_field_errors|striptags }}</p>{% endif %}
+  {% for f in item.visible_fields %}{% if f.name != "DELETE" %}<label class="inv-f-{{ f.name }}">{{ f.label }}{{ f }}{% if f.errors %}<span class="pf-err">{{ f.errors|striptags }}</span>{% endif %}</label>{% endif %}{% endfor %}
+  <div class="inv-remove">{% if item.DELETE %}<label><input type="checkbox" name="{{ item.DELETE.html_name }}" data-delete> Remove</label>{% endif %}<output data-line></output></div>
+</fieldset>

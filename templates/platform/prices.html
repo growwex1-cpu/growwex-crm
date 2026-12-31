@@ -1,0 +1,11 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Plan Pricing{% endblock %}
+{% block pf_content %}
+<style>.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}.pg>div{border:1px solid #8884;border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere}.pg .pf-input{width:100%;box-sizing:border-box}</style>
+<div class="pf-head"><h1>Plan Pricing</h1></div>
+<p class="mut">Saved terms are never edited. Copy a version, change it, then archive the old one.</p>
+<div class="pg">{% for p in page %}<div><b>{{ p.name }}</b><br>₹{{ p.price }} · {{ p.months }} + {{ p.bonus_months }} months<br>{{ p.package.name }}{% if p.renewal_price is not None %}<br>Renewal ₹{{ p.renewal_price }}/year{% endif %}{% if p.feature_request_fee is not None %}<br>Extra feature request ₹{{ p.feature_request_fee }}{% endif %}<br>{% if p.is_active %}Active{% else %}Archived{% endif %} · <a href="?copy={{ p.pk }}#new">Copy</a>
+<form method="post" action="{% url 'platform:price_toggle' p.pk %}">{% csrf_token %}<button class="pf-btn sm ghost">{% if p.is_active %}Archive{% else %}Restore{% endif %}</button></form></div>{% empty %}<p class="pf-empty">No prices yet.</p>{% endfor %}</div>
+{% include "platform/_pager.html" %}
+<h2 id="new">New price version</h2><form method="post">{% csrf_token %}{{ form.non_field_errors }}<div class="pg">{% for f in form %}<div>{{ f.label_tag }}{{ f }}{{ f.errors }}</div>{% endfor %}</div><button class="pf-btn">Save</button></form>
+{% endblock %}

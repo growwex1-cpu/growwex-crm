@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}My Leads · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header with-actions">
+  <div>
+    <h1>My Leads</h1>
+    <p>{{ subtitle }}</p>
+  </div>
+</div>
+
+<div class="stat-grid cols-6">
+  {% for stat in stats %}
+  <div class="stat-card"><div class="stat-label">{{ stat.label }}</div><div class="stat-value">{{ stat.value }}</div></div>
+  {% endfor %}
+</div>
+{% if stats_filtered %}<p class="muted stat-note">These totals cover the {{ total_count }} lead{{ total_count|pluralize }} matching the current tab and filters. <a class="link" href="{% url 'my_leads' %}">Show all mine</a></p>{% endif %}
+
+<div class="tabs">
+  <a href="{% url 'my_leads' %}" class="{% if not scope %}is-active{% endif %}">All mine</a>
+  <a href="{% url 'my_leads' %}?scope=assigned" class="{% if scope == 'assigned' %}is-active{% endif %}">Assigned to me</a>
+  <a href="{% url 'my_leads' %}?scope=referred" class="{% if scope == 'referred' %}is-active{% endif %}">Referred by me</a>
+</div>
+
+<div class="panel">
+  {% include "partials/lead_filters.html" %}
+  {% include "partials/lead_table.html" %}
+</div>
+{% endblock %}
+

@@ -1,0 +1,8 @@
+{% load ui %}<div class="field-group{% if field.errors %} has-error{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ label|default:field.label }}{% if mark %}{% if field.field.required %}<span class="req" aria-hidden="true"> *</span>{% else %}<span class="opt"> (optional)</span>{% endif %}{% endif %}</label>
+  {% if field.field.widget.input_type == "password" %}<div class="password-field">{{ field }}
+    <button type="button" class="password-toggle" data-password-toggle hidden aria-controls="{{ field.id_for_label }}" aria-label="Show password" title="Show password"><span data-icon-show>{% icon 'eye' %}</span><span data-icon-hide hidden>{% icon 'eye-off' %}</span></button>
+  </div>{% else %}{{ field }}{% endif %}
+  {% if hint %}<p class="field-hint">{{ hint }}</p>{% endif %}
+  {% if field.errors %}<div class="field-error" id="{% if error_id %}{{ error_id }}{% else %}{{ field.auto_id }}_error{% endif %}" role="alert">{{ field.errors|striptags }}</div>{% endif %}
+</div>

@@ -1,0 +1,21 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}Quick add{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'css/upgrade.css' %}">
+<link rel="stylesheet" href="{% static 'css/quick_add_frame.css' %}">
+{% block extra_head %}{% endblock %}
+</head>
+<body class="qa-frame" data-qa-page>
+<main>
+  {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>{% endfor %}{% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% block extra_scripts %}{% endblock %}
+<script src="{% static 'js/quick_add_frame.js' %}" defer></script>
+</body>
+</html>

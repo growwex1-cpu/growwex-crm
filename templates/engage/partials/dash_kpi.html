@@ -1,0 +1,13 @@
+{% load ui %}{# include with: k (a KPI dict from engage.dashboard) #}
+<div class="eg-card eg-kpi eg-kpi-{{ k.state }}">
+  <div class="eg-kpi-top"><span class="eg-kpi-label">{{ k.label }}</span><span class="eg-module-icon" aria-hidden="true">{% icon k.icon 'eg-icon' %}</span></div>
+  <div class="eg-kpi-value{% if k.state != 'live' %} is-muted{% endif %}">{{ k.value }}{% if k.state != 'live' %}<span class="eg-sr"> not available</span>{% endif %}</div>
+  <div class="eg-kpi-foot">
+    {% if k.state == 'coming_soon' %}<span class="eg-badge eg-badge-plain">Coming soon</span>
+    {% elif k.state == 'not_connected' %}<span class="eg-badge eg-badge-warning">Not connected</span>
+    {% elif k.state == 'restricted' %}<span class="eg-badge eg-badge-info">Restricted</span>
+    {% elif k.state == 'error' %}<span class="eg-badge eg-badge-danger">Unavailable</span>
+    {% elif k.delta %}<span class="eg-delta eg-delta-{{ k.delta.dir }}"><span aria-hidden="true">{% if k.delta.dir == 'up' %}&#9650;{% elif k.delta.dir == 'down' %}&#9660;{% else %}&#8211;{% endif %}</span> {{ k.delta.text }}</span>{% endif %}
+  </div>
+  <div class="eg-kpi-note">{{ k.note }}</div>
+</div>

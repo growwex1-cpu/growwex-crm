@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{% if mode == "add" %}Add Staff{% else %}Edit Staff{% endif %} · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>{% if mode == "add" %}Add Staff{% else %}Edit Staff{% endif %}</h1>
+  <p>{% if mode == "add" %}Create a new staff or admin account.{% else %}Update role, status, and contact details.{% endif %}</p>
+</div>
+
+<div class="panel" style="max-width:560px;">
+  <div style="padding:22px;">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="field-error" role="alert">{{ form.non_field_errors|striptags }}</div>{% endif %}
+      <div class="field-group">
+        <label for="{{ form.full_name.id_for_label }}">Full Name</label>
+        {{ form.full_name }}
+        {% if form.full_name.errors %}<div class="field-error">{{ form.full_name.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="field-group">
+        <label for="{{ form.email.id_for_label }}">Email</label>
+        {{ form.email }}
+        {% if form.email.errors %}<div class="field-error">{{ form.email.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="field-group">
+        <label for="{{ form.phone.id_for_label }}">Phone Number</label>
+        {{ form.phone }}
+      </div>
+      {% if mode == "add" %}
+      <div class="field-group">
+        <label for="{{ form.password.id_for_label }}">Password / temporary password</label>
+        {{ form.password }}
+        {% if form.password.errors %}<div class="field-error">{{ form.password.errors|striptags }}</div>{% endif %}
+      </div>
+      {% endif %}
+      <div class="field-group">
+        <label for="{{ form.role.id_for_label }}">Role</label>
+        {{ form.role }}
+        {% if form.role.errors %}<div class="field-error">{{ form.role.errors|striptags }}</div>{% endif %}
+        {% if form.role.help_text %}<div class="muted" style="font-size:12.5px; margin-top:4px;">{{ form.role.help_text }}</div>{% endif %}
+        <div id="rolePreview" class="muted" style="font-size:12.5px; margin-top:6px;"></div>
+        {% if can_create_role %}<a class="link" style="font-size:13px;" href="{% url 'role_create' %}?next={{ request.get_full_path|urlencode }}">+ Create a custom role</a>{% endif %}
+      </div>
+      <div class="field-group">
+        <label for="{{ form.status.id_for_label }}">Status</label>
+        {{ form.status }}
+      </div>
+      <button type="submit" class="btn-primary btn-inline">
+        {% if mode == "add" %}Create Account{% else %}Save changes{% endif %}
+      </button>
+      <a href="{% url 'staff_list' %}" class="link" style="margin-left:14px; font-size:13.5px;">Cancel</a>
+    </form>
+  </div>
+</div>
+
+{% if mode == "edit" %}
+<div class="panel" style="max-width:560px; margin-top:16px;">
+  <div style="padding:22px;">
+    <h3 style="margin:0 0 4px;">Effective permissions</h3>
+    <p class="muted" style="margin:0 0 12px; font-size:13px;">{{ effective_role }} &middot; {{ effective_count }} permission{{ effective_count|pluralize }} right now (saved role, not the unsaved dropdown).</p>
+    {% for g in effective_groups %}
+    <div style="margin-bottom:8px;"><b style="font-size:13px;">{{ g.label }}</b>
+      <div class="muted" style="font-size:12.5px;">{% for p in g.perms %}{% if p.checked %}{{ p.label }}{% if not forloop.last %} &middot; {% endif %}{% endif %}{% endfor %}</div>
+    </div>
+    {% empty %}<p class="muted">No permissions: this account can sign in but cannot use any CRM feature.</p>{% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{{ role_preview|json_script:"role-preview-data" }}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var sel = document.getElementById("{{ form.role.id_for_label }}"), box = document.getElementById("rolePreview");
+  var data = JSON.parse(document.getElementById("role-preview-data").textContent);
+  function show() {
+    var r = data[sel && sel.value]; box.textContent = "";
+    if (!r) return;
+    var d = document.createElement("div"); d.textContent = r.description; box.appendChild(d);
+    var l = document.createElement("div"); l.style.marginTop = "4px";
+    l.textContent = (r.admin_level ? "Every permission. " : "Permissions: ") + (r.admin_level ? "" : (r.labels.join(" · ") || "none"));
+    box.appendChild(l);
+  }
+  if (sel) { sel.addEventListener("change", show); show(); }
+})();
+</script>
+{% endblock %}

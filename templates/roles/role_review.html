@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Review role · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Review {% if creating %}new role{% else %}changes{% endif %}: {{ name }}</h1>
+  <p>Nothing is saved yet. Check the permissions below, then confirm.</p>
+</div>
+
+<div class="panel" style="max-width:760px; margin-bottom:14px;"><div style="padding:22px;">
+  <p style="margin:0 0 6px;"><b>{{ count }}</b> permission{{ count|pluralize }} &middot; {% if is_active %}Active{% else %}Inactive{% endif %}{% if description %} &middot; {{ description }}{% endif %}</p>
+  {% if not creating %}
+    {% if added %}<p style="margin:8px 0 0;"><b style="color:#15803d;">Added:</b> {{ added|join:", " }}</p>{% endif %}
+    {% if removed %}<p style="margin:8px 0 0;"><b style="color:#b91c1c;">Removed:</b> {{ removed|join:", " }}</p>{% endif %}
+    {% if not added and not removed %}<p class="muted" style="margin:8px 0 0;">The permission list is unchanged.</p>{% endif %}
+  {% endif %}
+</div></div>
+
+{% if broad %}
+<div class="panel" style="max-width:760px; margin-bottom:14px; border-left:4px solid #d97706;"><div style="padding:18px 22px;">
+  <b>This is an unusually broad permission set.</b>
+  <p style="margin:6px 0 0;">{% if count >= broad_threshold %}It grants {{ count }} permissions. {% endif %}{% if critical %}It includes sensitive permissions: {{ critical|join:", " }}.{% endif %}
+  Anyone given this role will be able to use all of them.</p>
+</div></div>
+{% endif %}
+
+{% for g in groups %}{% if g.selected %}
+<div class="panel" style="max-width:760px; margin-bottom:10px;"><div style="padding:12px 18px;">
+  <b>{{ g.label }}</b> <span class="muted">({{ g.selected }} of {{ g.total }})</span>
+  <div class="muted" style="font-size:13px; margin-top:4px;">{% for p in g.perms %}{% if p.checked %}{{ p.label }}{% if not forloop.last %} &middot; {% endif %}{% endif %}{% endfor %}</div>
+</div></div>
+{% endif %}{% endfor %}
+
+<form method="post" style="max-width:760px;">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <input type="hidden" name="name" value="{{ name }}">
+  <input type="hidden" name="description" value="{{ description }}">
+  {% if is_active %}<input type="hidden" name="is_active" value="on">{% endif %}
+  {% for c in posted_codes %}<input type="hidden" name="perm" value="{{ c }}">{% endfor %}
+  {% if broad %}<label style="display:flex;gap:8px;align-items:center;margin:10px 0;"><input type="checkbox" name="confirm_broad" value="1"> I understand this role is very broad and want to save it anyway.</label>{% endif %}
+  <div style="display:flex; gap:12px; align-items:center;">
+    <button type="submit" name="step" value="save" class="btn-primary btn-inline">Confirm &amp; save</button>
+    <button type="submit" name="step" value="edit" class="btn-secondary btn-inline">Back to edit</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ org.name }} · Organisation{% endblock %}
+{% block content %}
+<p><a class="btn-secondary" href="{% url 'orgadmin:invitations' %}">Invite staff</a></p>
+<div class="page-header"><h1>{{ org.name }}</h1><p>Organisation ID <code>{{ org.org_code }}</code> · Lead ID prefix <b>{{ org.lead_prefix }}</b></p></div>
+{% if new_key %}<div class="panel" style="padding:16px;border-color:#86efac"><b>New API key — shown only once</b><br><code style="word-break:break-all">{{ new_key }}</code><br><small>Send it in the <code>X-N8N-API-KEY</code> header of your n8n / lead-form requests.</small></div>{% endif %}
+<div class="panel" style="padding:18px;margin-bottom:16px">
+  <h3 style="margin-top:0">Plan</h3>
+  {% if sub %}<p><b>{{ sub.package.name }}</b> · {{ sub.get_status_display }}{% if sub.expiry_date %} · renews/expires {{ sub.expiry_date|date:"d M Y" }}{% else %} · no expiry{% endif %}</p>
+  <p>Included: {% for p in products %}<span class="badge">{{ p|upper }}</span> {% endfor %}</p>
+  <p>Users: <b>{{ users_used }}</b> of {{ users_limit }}</p>
+  {% else %}<p>No active plan. Contact the platform owner to activate a package.</p>{% endif %}
+</div>
+<div class="panel" style="padding:18px;margin-bottom:16px">
+  <h3 style="margin-top:0">Your workspace</h3>
+  <p>{{ n_staff_active }} active staff · {{ n_leads }} leads · {{ n_contacts }} contacts</p>
+  <p><a href="{% url 'staff_list' %}">Manage staff &amp; roles</a> · <a href="{% url 'settings_page' %}">Settings</a> · <a href="{% url 'reports' %}">Reports</a></p>
+  <p>Admins: {% for a in admins %}{{ a.get_full_name|default:a.username }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}{% if n_admins > 10 %} … <a href="{% url 'staff_list' %}">and {{ n_admins|add:"-10" }} more</a>{% endif %}</p>
+</div>
+<div class="panel" style="padding:18px">
+  <h3 style="margin-top:0">Lead integration (n8n / API)</h3>
+  {% if keys %}<p>An API key is active (<code>{{ keys.0.prefix }}…</code>, created {{ keys.0.created_at|date:"d M Y" }}).</p>{% else %}<p>No API key yet.</p>{% endif %}
+  <form method="post" action="{% url 'orgadmin:api_key_issue' %}" style="display:inline">{% csrf_token %}<button class="btn-primary btn-sm" type="submit">{% if keys %}Replace key{% else %}Create key{% endif %}</button></form>
+  {% if keys %}<form method="post" action="{% url 'orgadmin:api_key_revoke' %}" style="display:inline" data-confirm-native="Revoke the API key? Integrations using it stop working.">{% csrf_token %}<button class="btn-danger btn-sm" type="submit">Revoke</button></form>{% endif %}
+</div>
+{% endblock %}

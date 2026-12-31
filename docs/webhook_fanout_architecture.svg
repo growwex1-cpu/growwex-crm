@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" font-family="Inter, Arial, sans-serif" font-size="14">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475467"/></marker>
+  <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d92d20"/></marker></defs>
+  <rect width="980" height="560" fill="#ffffff"/>
+  <text x="20" y="30" font-size="18" font-weight="700" fill="#101828">WhatsApp webhook fan-out: Meta, Growwex gateway, n8n</text>
+  <text x="20" y="52" fill="#667085">Option B (chosen): Growwex receives Meta's call, stores it durably, forwards the ORIGINAL bytes to n8n, processes its own copy.</text>
+
+  <rect x="20" y="110" width="170" height="90" rx="10" fill="#eaf2ff" stroke="#1d6bf3"/><text x="105" y="150" text-anchor="middle" font-weight="700" fill="#1049a8">Meta</text><text x="105" y="172" text-anchor="middle" fill="#1049a8">WhatsApp Cloud API</text>
+
+  <rect x="280" y="70" width="400" height="400" rx="12" fill="#f7f8fa" stroke="#cfd4dc"/>
+  <text x="480" y="95" text-anchor="middle" font-weight="700" fill="#101828">Growwex (Django): /engage/webhook/whatsapp/</text>
+  <rect x="300" y="115" width="360" height="52" rx="8" fill="#fff" stroke="#cfd4dc"/><text x="480" y="138" text-anchor="middle" fill="#101828">1. Verify X-Hub-Signature-256 on raw body</text><text x="480" y="157" text-anchor="middle" fill="#667085" font-size="12">invalid or missing = 403, nothing stored</text>
+  <rect x="300" y="185" width="360" height="62" rx="8" fill="#fff" stroke="#cfd4dc"/><text x="480" y="208" text-anchor="middle" fill="#101828">2. Commit raw event + outbox row (own transaction)</text><text x="480" y="227" text-anchor="middle" fill="#667085" font-size="12">sha256 unique: Meta re-deliveries are acknowledged, not repeated</text>
+  <rect x="300" y="265" width="170" height="70" rx="8" fill="#e7f8f1" stroke="#12b886"/><text x="385" y="290" text-anchor="middle" fill="#076b50" font-weight="700">3a. Growwex processing</text><text x="385" y="310" text-anchor="middle" fill="#076b50" font-size="12">idempotent ledger</text><text x="385" y="326" text-anchor="middle" fill="#076b50" font-size="12">re-run from stored bytes</text>
+  <rect x="490" y="265" width="170" height="70" rx="8" fill="#fff4e5" stroke="#f59f00"/><text x="575" y="290" text-anchor="middle" fill="#8a4b08" font-weight="700">3b. Forward outbox</text><text x="575" y="310" text-anchor="middle" fill="#8a4b08" font-size="12">retry 30s ... 24h, 12 tries</text><text x="575" y="326" text-anchor="middle" fill="#8a4b08" font-size="12">leased claim, no double send</text>
+  <rect x="300" y="355" width="360" height="52" rx="8" fill="#fff" stroke="#cfd4dc"/><text x="480" y="378" text-anchor="middle" fill="#101828">4. Reply 200 to Meta (after step 2)</text><text x="480" y="397" text-anchor="middle" fill="#667085" font-size="12">only a failed durable store returns 500</text>
+  <text x="480" y="440" text-anchor="middle" fill="#667085" font-size="12">Independent: a Growwex bug never delays n8n; an n8n outage never delays Growwex</text>
+
+  <rect x="790" y="110" width="170" height="90" rx="10" fill="#fff4e5" stroke="#f59f00"/><text x="875" y="150" text-anchor="middle" font-weight="700" fill="#8a4b08">n8n (unchanged)</text><text x="875" y="172" text-anchor="middle" fill="#8a4b08">existing workflow</text>
+  <rect x="790" y="400" width="170" height="70" rx="10" fill="#f1f3f6" stroke="#cfd4dc"/><text x="875" y="430" text-anchor="middle" fill="#101828" font-weight="700">n8n sends (unchanged)</text><text x="875" y="450" text-anchor="middle" fill="#667085" font-size="12">Meta Cloud API directly</text>
+
+  <path d="M190 155 H280" stroke="#475467" stroke-width="2" fill="none" marker-end="url(#a)"/><text x="235" y="146" text-anchor="middle" fill="#475467" font-size="12">POST + sig</text>
+  <path d="M660 300 H720 V155 H790" stroke="#475467" stroke-width="2" fill="none" marker-end="url(#a)"/><text x="728" y="230" fill="#475467" font-size="12">same bytes</text><text x="728" y="246" fill="#475467" font-size="12">same sig</text>
+  <path d="M875 470 V490 H105 V200" stroke="#475467" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#a)"/><text x="480" y="508" text-anchor="middle" fill="#667085" font-size="12">n8n outbound sending is untouched and does not go through Growwex.</text>
+    <text x="20" y="535" fill="#d92d20" font-size="13" font-weight="700">Rollback: set Meta's callback URL back to n8n's URL. n8n was never changed, so it works immediately.</text>
+  <text x="20" y="553" fill="#667085" font-size="12">Loop guard: forwarded requests carry X-Growwex-Forwarded: 1 and are never forwarded again; a forward URL pointing at Growwex is refused.</text>
+</svg>

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Calling Devices · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Calling Devices</h1>
+  <p>Each Android device must be paired to exactly one staff account before its calls count anywhere. Revoking a device here stops it instantly — no more calls will be accepted from it.</p>
+</div>
+
+<div class="panel">
+  <div class="panel-header"><h2>Pair a new device</h2></div>
+  <form method="post" action="{% url 'calling_device_pair' %}" class="inline-form" style="padding:16px 22px;">
+    {% csrf_token %}
+    <label>Staff
+      <select name="staff" required>
+        <option value="">Choose staff…</option>
+        {% for s in staff_members %}<option value="{{ s.pk }}">{{ s.get_full_name|default:s.username }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Label <input type="text" name="label" placeholder="e.g. Rahul's phone" maxlength="100"></label>
+    <button class="btn-primary btn-sm">Generate pairing code</button>
+  </form>
+  <p class="muted" style="padding:0 22px 16px;">The 6-digit code shown after this is valid for 10 minutes. Enter it once in the Android app's setup screen — after that, the device stays paired until you revoke it below.</p>
+</div>
+
+<div class="panel" style="margin-top:18px;">
+  <div class="panel-header"><h2>Devices</h2></div>
+  {% if devices %}
+  <div class="panel-body">
+  <div class="device-grid">
+    {% for d in devices %}
+    <div class="device-card">
+      <div class="dc-top">
+        <div class="dc-name">{{ d.label|default:"Device" }}</div>
+        {% if not d.is_active %}<span class="badge bad">Revoked</span>
+        {% elif d.is_paired %}<span class="badge ok">Paired</span>
+        {% elif d.pairing_code %}<span class="badge warn">Code: {{ d.pairing_code }}</span>
+        {% else %}<span class="badge">Not paired</span>{% endif %}
+      </div>
+      <div class="dc-meta">{{ d.staff.get_full_name|default:d.staff.username }}</div>
+      <div class="dc-meta">Last synced: {{ d.last_seen|date:"d/m/Y, H:i"|default:"Never" }}</div>
+      <div class="dc-meta">Paired: {{ d.paired_at|date:"d/m/Y"|default:"—" }}</div>
+      {% if d.is_paired %}<div class="dc-meta">Token expires: {{ d.token_expires_at|date:"d/m/Y"|default:"no expiry (re-pair to add one)" }}</div>{% endif %}
+      <div class="dc-actions">
+        <form method="post" action="{% url 'calling_device_toggle' d.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-secondary btn-sm">{% if d.is_active %}Revoke{% else %}Re-enable{% endif %}</button>
+        </form>
+        {% if d.is_paired %}<form method="post" action="{% url 'calling_device_revoke' d.pk %}" data-confirm-native="Revoke this phone's token? It must be paired again.">
+          {% csrf_token %}<button type="submit" class="btn-secondary btn-sm">Revoke token</button></form>{% endif %}
+        <form method="post" action="{% url 'calling_device_delete' d.pk %}" class="js-confirm"
+              data-confirm-title="Delete device?"
+              data-confirm-label="Delete"
+              data-confirm-message="{% if d.is_paired and d.is_active %}This device is currently paired. Deleting it will permanently remove this device pairing record. This will not delete the staff account, leads, contacts, or call history. Continue?{% else %}Deleting it will permanently remove this device pairing record. This will not delete the staff account, leads, contacts, or call history. Continue?{% endif %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-danger btn-sm">Delete</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No devices paired yet</h3>
+    <p>Generate a pairing code above to link your first telecaller's phone.</p>
+  </div>
+  {% endif %}
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+/* Double-click guard: once a device action form is really submitted, lock its
+   button so a second click can't fire a second POST. (The server is also
+   idempotent — this just avoids the needless second request.) */
+(function () {
+  document.querySelectorAll('.dc-actions form').forEach(function (f) {
+    f.addEventListener('submit', function () {
+      if (f.classList.contains('js-confirm') && !f.dataset.confirmed) return; // modal not yet confirmed
+      f.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    });
+  });
+})();
+</script>
+{% endblock %}

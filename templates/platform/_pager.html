@@ -1,0 +1,5 @@
+{% if page.paginator.num_pages > 1 %}
+<div class="pf-pager"><span>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} total</span>
+  {% if page.has_previous %}<a class="pf-btn sm ghost" href="?{{ qs }}{% if qs %}&{% endif %}page={{ page.previous_page_number }}">← Prev</a>{% endif %}
+  {% if page.has_next %}<a class="pf-btn sm ghost" href="?{{ qs }}{% if qs %}&{% endif %}page={{ page.next_page_number }}">Next →</a>{% endif %}</div>
+{% elif page.paginator.count %}<div class="pf-pager"><span>{{ page.paginator.count }} total</span></div>{% endif %}

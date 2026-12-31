@@ -1,0 +1,7 @@
+{% load ui %}
+<span class="call-actions{% if compact %} call-actions-compact{% endif %}" data-attempt-url="{{ attempt_url }}">
+  {% if tel %}<a class="btn-primary btn-sm call-btn" href="{{ tel }}" data-channel="call" title="Call this number" aria-label="Call">{% icon "phone-call" %}{% if not compact %}<span>Call</span>{% endif %}</a>
+  {% else %}<span class="btn-secondary btn-sm call-btn is-disabled" title="No dialable number saved" aria-disabled="true">{% icon "phone-call" %}{% if not compact %}<span>Call</span>{% endif %}</span>{% endif %}
+  {% if wa %}<a class="btn-secondary btn-sm call-btn wa-btn" href="{{ wa }}" target="_blank" rel="noopener noreferrer" data-channel="whatsapp" title="Open WhatsApp chat (then start the call in WhatsApp)" aria-label="WhatsApp Call">{% icon "message-circle" %}{% if not compact %}<span>WhatsApp Call</span>{% endif %}</a>
+  {% else %}<span class="btn-secondary btn-sm call-btn wa-btn is-disabled" title="WhatsApp needs a number with its country code" aria-disabled="true">{% icon "message-circle" %}{% if not compact %}<span>WhatsApp Call</span>{% endif %}</span>{% endif %}
+</span>

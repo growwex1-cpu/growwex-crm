@@ -1,0 +1,12 @@
+{% extends "auth/auth_base.html" %}
+{% block title %}Accept invitation · {{ BRAND.product }}{% endblock %}
+{% block auth_content %}
+{% if invalid %}<div class="auth-heading"><h1>Invitation not valid</h1><p>This link is wrong, already used, revoked or expired. Ask your admin for a new one.</p></div>
+{% elif signed_in %}<div class="auth-heading"><h1>You are signed in</h1><p>Sign out first, then open the invitation link again.</p></div>
+{% else %}<div class="auth-heading"><h1>Join {{ invite.organization.name }}</h1><p>Account for {{ invite.email }}.</p></div>
+{% if form.non_field_errors %}<div class="alert alert-error auth-alert" role="alert">{{ form.non_field_errors|striptags }}</div>{% endif %}
+<form method="post" novalidate data-auth-form>{% csrf_token %}
+  {% for f in form %}{% include "auth/_field.html" with field=f %}{% endfor %}
+  <button type="submit" class="btn-primary auth-submit" data-submit><span class="auth-submit-label">Create account</span><span class="auth-spinner" aria-hidden="true"></span></button>
+</form>{% endif %}
+{% endblock %}

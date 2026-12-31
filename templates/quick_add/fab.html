@@ -1,0 +1,19 @@
+{% load static %}<link rel="stylesheet" href="{% static 'css/quick_add.css' %}">
+<script src="{% static 'js/quick_add.js' %}" defer></script>
+<div class="qa" data-qa>
+  <div class="qa-menu" id="qaMenu" hidden>
+    {% if perms.crm.leads_create %}<button type="button" data-qa-open="{% url 'lead_create' %}?embed=1" data-title="Add New Lead">Add New Lead</button>{% endif %}
+    {% if perms.crm.contacts_create %}<button type="button" data-qa-open="{% url 'contact_create' %}?embed=1" data-title="Add New Contact">Add New Contact</button>{% endif %}
+  </div>
+  <button type="button" class="qa-fab" aria-expanded="false" aria-controls="qaMenu" aria-label="Quick add"><span aria-hidden="true">+</span></button>
+  <dialog class="qa-drawer" aria-labelledby="qaTitle">
+    <div class="qa-head"><h2 id="qaTitle">Quick add</h2><button type="button" class="qa-x" aria-label="Close">&times;</button></div>
+    <div class="qa-discard" role="alertdialog" aria-label="Discard changes?" hidden>
+      <p>Discard what you have typed?</p>
+      <button type="button" class="btn-secondary" data-qa-keep>Keep editing</button>
+      <button type="button" class="btn-primary" data-qa-discard>Discard</button>
+    </div>
+    <p class="qa-loading" role="status">Loading…</p>
+    <iframe title="Quick add form"></iframe>
+  </dialog>
+</div>

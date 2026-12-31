@@ -1,0 +1,264 @@
+/* Dashboard-only styles. Tokens come from style.css. */
+.dash-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.dash-hero-text { min-width: 0; }
+.dash-date { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: var(--fs-sm); color: var(--ink-500); }
+.dash-hero h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-2xl); color: var(--ink-900); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.dash-sub { margin: 4px 0 0; color: var(--text-muted); font-size: var(--fs-base); max-width: 60ch; }
+.dash-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.segmented { display: inline-flex; padding: 3px; background: var(--ink-100); border-radius: 10px; }
+.segmented a { padding: 6px 12px; border-radius: 8px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-600); min-width: 40px; text-align: center; }
+.segmented a:hover { color: var(--ink-900); }
+.segmented a.is-active { background: #fff; color: var(--brand-700); box-shadow: var(--shadow-card); }
+
+/* Spacing scale (tokens from style.css): 8 / 12 / 16 / 20 / 24. Cards are 20px padded, 16px apart. */
+.card { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: var(--space-5); min-width: 0; }
+.card.flush { padding: 0; overflow: hidden; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.card-head.padded { padding: var(--space-5) var(--space-5) 0; }
+.card-head > :first-child { min-width: 0; }
+.card-head h2 { margin: 0; font-size: var(--fs-lg); font-family: var(--font-display); color: var(--ink-900); overflow-wrap: anywhere; }
+.card-head p { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.card-head .link { font-size: var(--fs-sm); white-space: nowrap; }
+.card-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-6) var(--space-3); color: var(--text-muted); }
+.card-empty .icon { color: var(--ink-300); }
+.card-empty p { margin: 0; font-size: var(--fs-sm); max-width: 36ch; }
+.card-empty.compact { padding: var(--space-4) var(--space-2); }
+.card .empty-state { padding: var(--space-8) var(--space-5); }
+.card.flush .card-empty { padding-bottom: var(--space-6); }
+
+/*
+ * Layout. The page is two INDEPENDENT columns (main 8/12, side 4/12) instead of one shared 12-column grid.
+ * In a shared grid every row is as tall as its tallest card and `align-items: start` leaves the shorter card
+ * floating above a hole (e.g. the 870px Follow-ups card left ~480px of empty space under the New-leads chart).
+ * Stacked columns flow top to bottom with one constant gap, so a short card can never create a blank area.
+ */
+.dash-cols { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--space-4); margin-top: var(--space-4); align-items: stretch; }
+.dash-col { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+/* Both columns end on the same line: the LAST card of each column takes whatever height is left over and spreads its own
+ * rows (team bars / activity entries / empty-state message) across it, instead of leaving a hole under the shorter column. */
+.dash-col > .card:last-child { flex: 1 1 auto; display: flex; flex-direction: column; }
+.dash-col > .card:last-child .team, .dash-col > .card:last-child .feed { flex: 1 1 auto; align-content: space-between; }
+.dash-col > .card:last-child .feed { display: flex; flex-direction: column; justify-content: space-between; }
+.dash-col > .card:last-child .card-empty { flex: 1 1 auto; justify-content: center; }
+.dash-band { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
+.dash-band.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* KPI: one fixed structure (icon+title / value / meta line / sparkline) so all four cards are identical in height. */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.kpi { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-5); background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); color: inherit; min-width: 0; transition: box-shadow .15s, border-color .15s; }
+.kpi:hover { box-shadow: var(--shadow-raised); border-color: var(--ink-200); }
+.kpi-top { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.kpi-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--tone-bg); color: var(--tone-fg); flex-shrink: 0; }
+.kpi-label { min-width: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-600); overflow-wrap: anywhere; }
+.kpi-value { max-width: 100%; font-family: var(--font-display); font-size: var(--fs-kpi); font-weight: 700; line-height: 1.1; color: var(--ink-900); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 22px; font-size: var(--fs-xs); min-width: 0; }
+.kpi-sub { color: var(--text-muted); font-size: var(--fs-xs); }
+.kpi-trend { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: var(--space-2); }
+.kpi-spark { display: block; width: 100%; height: 36px; color: var(--tone-fg); overflow: visible; }
+.spark-area { fill: currentColor; opacity: .10; stroke: none; }
+.kpi-trend.is-empty .kpi-spark { color: var(--ink-300); }
+.kpi-trend.is-empty .spark-line { stroke-dasharray: 3 4; stroke-width: 1.5; }
+.kpi-cap { font-size: 11px; line-height: 1.3; color: var(--ink-400); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.delta { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; padding: 1px 6px; border-radius: var(--radius-sm); }
+.delta.is-up { background: var(--success-50); color: var(--success-700); }
+.delta.is-down { background: var(--danger-50); color: var(--danger-700); }
+.tone-blue { --tone-bg: var(--brand-50); --tone-fg: var(--brand-600); }
+.tone-indigo { --tone-bg: var(--indigo-50); --tone-fg: var(--indigo-700); }
+.tone-green { --tone-bg: var(--success-50); --tone-fg: var(--success-700); }
+.tone-amber, .tone-warning { --tone-bg: var(--warning-50); --tone-fg: var(--warning-700); }
+.tone-red, .tone-danger { --tone-bg: var(--danger-50); --tone-fg: var(--danger-700); }
+.tone-success { --tone-bg: var(--success-50); --tone-fg: var(--success-700); }
+.tone-info { --tone-bg: var(--brand-50); --tone-fg: var(--brand-700); }
+
+/* pipeline: one row per stage (label | share bar | count | % | loan value). Every stage is always listed, so the card has a fixed rhythm. */
+.pipe { list-style: none; margin: 0 calc(var(--space-2) * -1); padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.pipe-row { display: grid; grid-template-columns: minmax(130px, 170px) minmax(60px, 1fr) 44px 52px 68px; align-items: center; gap: var(--space-3); padding: 7px var(--space-2); margin: 0; border-radius: var(--radius-sm); color: inherit; min-width: 0; }
+.pipe-row:hover { background: var(--ink-50); }
+.pipe-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-700); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pipe .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ink-400)); flex-shrink: 0; }
+.pipe-bar { height: 8px; border-radius: 4px; background: var(--ink-100); overflow: hidden; }
+.pipe-bar span { display: block; height: 100%; min-width: 3px; border-radius: 4px; background: var(--c, var(--ink-400)); }
+.pipe-row.is-zero .pipe-bar span { min-width: 0; }
+.pipe-count { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 700; color: var(--ink-900); text-align: right; font-variant-numeric: tabular-nums; }
+.pipe-pct, .pipe-amt { font-size: var(--fs-xs); color: var(--text-muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pipe-row.is-zero .pipe-count { color: var(--ink-400); }
+.stage-new { --c: var(--brand-500); }
+.stage-docs_pending { --c: #e0a21b; }
+.stage-docs_complete { --c: #1fa2c4; }
+.stage-meeting_requested { --c: var(--violet-600); }
+.stage-processing { --c: #5b5bd6; }
+.stage-approved { --c: var(--brand-green); }
+.stage-rejected { --c: var(--danger-600); }
+.pipeline-foot { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--ink-100); }
+.pipeline-foot > div { display: flex; flex-direction: column; min-width: 0; }
+.pf-label { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-500); }
+.pipeline-foot strong { font-family: var(--font-display); font-size: var(--fs-xl); color: var(--ink-900); }
+.pf-hint { font-size: var(--fs-xs); color: var(--text-muted); }
+
+/* charts */
+.donut-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); }
+.donut { position: relative; width: 168px; height: 168px; }
+.donut canvas { width: 100% !important; height: 100% !important; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.donut-center strong { font-family: var(--font-display); font-size: var(--fs-2xl); color: var(--ink-900); line-height: 1.1; }
+.donut-center span { font-size: var(--fs-xs); color: var(--text-muted); }
+.legend { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.legend li { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); min-width: 0; }
+.legend .sw { width: 10px; height: 10px; border-radius: 3px; background: var(--ink-300); flex-shrink: 0; }
+.lg-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-700); }
+.lg-n { color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); }
+.lg-val { font-weight: 600; color: var(--ink-900); font-variant-numeric: tabular-nums; min-width: 46px; text-align: right; }
+.chart-box { position: relative; width: 100%; max-width: 100%; min-width: 0; height: 240px; }
+.chart-box canvas { max-width: 100%; }
+.trend-total { text-align: right; display: flex; flex-direction: column; flex-shrink: 0; }
+.trend-total strong { font-family: var(--font-display); font-size: var(--fs-xl); color: var(--ink-900); }
+.trend-total span { font-size: var(--fs-xs); color: var(--text-muted); }
+.table-view { margin-top: var(--space-3); font-size: var(--fs-sm); }
+.table-view summary { cursor: pointer; color: var(--brand-700); font-weight: 600; }
+.table-view .data-table { margin-top: var(--space-2); }
+.table-view .data-table th, .table-view .data-table td { padding: var(--space-2) var(--space-3); }
+
+/* follow-ups + lists */
+.fu-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-2); }
+.fu-summary a { display: flex; flex-direction: column; padding: var(--space-3); border-radius: var(--radius-md); background: var(--ink-50); color: inherit; }
+.fu-summary a:hover { background: var(--ink-100); }
+.fu-summary strong { font-family: var(--font-display); font-size: var(--fs-2xl); line-height: 1.2; color: var(--ink-900); }
+.fu-summary span { font-size: var(--fs-xs); color: var(--text-muted); }
+.fu-summary a.is-warn { background: var(--danger-50); } .fu-summary a.is-warn strong { color: var(--danger-700); }
+.mini-h { margin: var(--space-3) 0 2px; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-500); }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li + li { border-top: 1px solid var(--ink-100); }
+.list a { display: flex; justify-content: space-between; gap: var(--space-3); padding: 7px 0; color: inherit; min-width: 0; }
+.list a:hover b { color: var(--brand-700); }
+.li-main { display: flex; flex-direction: column; min-width: 0; }
+.li-main b { font-size: var(--fs-base); font-weight: 600; color: var(--ink-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li-main small, .li-side small { font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li-side { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-700); flex-shrink: 0; }
+.li-side.is-late { color: var(--danger-600); }
+
+.person { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.person-text { display: flex; flex-direction: column; min-width: 0; }
+.person-text b { font-size: var(--fs-base); font-weight: 600; color: var(--ink-900); }
+.person-text small { color: var(--text-muted); }
+.avatar.tint { background: var(--brand-50); color: var(--brand-700); }
+/* Recent leads: the shared table padding (15px) made 71px rows; 10px gives ~56px and shows the same eight leads in less height. */
+.card.flush .lead-cards td { padding-top: 10px; padding-bottom: 10px; }
+
+.quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.quick a { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--ink-800, var(--ink-900)); font-size: var(--fs-sm); min-width: 0; }
+.quick a b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.quick a:hover { border-color: var(--brand-500); background: var(--brand-50); }
+.q-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--brand-50); color: var(--brand-600); flex-shrink: 0; }
+.dc-quick .card-head { margin-bottom: var(--space-3); }
+
+/* needs your attention: icon | text | action, one compact row each */
+.insights { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.insights li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: var(--space-3); border-radius: var(--radius-md); background: var(--tone-bg); }
+.ins-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); background: #fff; color: var(--tone-fg); }
+.ins-text { min-width: 0; }
+.insights b { font-size: var(--fs-sm); color: var(--ink-900); }
+.insights p { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--ink-600); }
+.insights .btn-secondary { justify-self: end; }
+
+/* team: bar = leads assigned (relative to the busiest assignee), green part = how many of them are approved */
+.team-key { display: flex; gap: var(--space-4); margin: calc(var(--space-2) * -1) 0 var(--space-3); font-size: var(--fs-xs); color: var(--text-muted); }
+.team-key span { display: inline-flex; align-items: center; gap: 6px; }
+.team-key i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.k-leads { background: var(--brand-100, #cfe0fd); } .k-appr { background: var(--brand-green); }
+.team { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.team li { display: flex; align-items: center; gap: var(--space-3); }
+.team-main { flex: 1; min-width: 0; }
+.team-row { display: flex; justify-content: space-between; gap: var(--space-2); min-width: 0; font-size: var(--fs-sm); margin-bottom: 6px; }
+.team-row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-900); }
+.team-row span { color: var(--ink-600); white-space: nowrap; } .team-row small { color: var(--text-muted); }
+.progress { height: 8px; border-radius: 4px; background: var(--ink-100); overflow: hidden; }
+.progress .bar-leads { display: block; height: 100%; background: var(--brand-100, #cfe0fd); border-radius: 4px; min-width: 4px; }
+.progress .bar-appr { display: block; height: 100%; background: var(--brand-green); border-radius: 4px; }
+.team-rate { font-size: var(--fs-sm); font-weight: 700; color: var(--success-700); min-width: 40px; text-align: right; }
+
+/* snapshot tiles wrap but stretch to fill the row, so the last row never ends in a lone, narrow tile */
+.snapshot { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; }
+.snapshot > div { flex: 1 1 128px; padding: var(--space-3); border-radius: var(--radius-md); background: var(--ink-50); min-width: 0; }
+.snapshot.wide { padding: var(--space-4) var(--space-5) var(--space-5); }
+.snapshot dt { font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }
+.snapshot dd { margin: 2px 0 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 700; color: var(--ink-900); }
+
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { display: flex; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--ink-100); }
+.feed li:first-child { border-top: 0; padding-top: 0; }
+.feed li:last-child { padding-bottom: 0; }
+.feed-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--brand-500); flex-shrink: 0; }
+.feed p { margin: 0; font-size: var(--fs-sm); color: var(--ink-800, var(--ink-900)); overflow-wrap: anywhere; }
+.feed small { color: var(--text-muted); font-size: var(--fs-xs); }
+
+/* ---- responsive ----
+ * <=1100px: the two columns collapse into ONE flow. `display: contents` on the column wrappers makes every card a
+ * direct child of .dash-cols, so `order` can interleave them (actionable follow-ups first, then the analytics). */
+@media (max-width: 1100px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-cols { grid-template-columns: minmax(0, 1fr); }
+  .dash-col { display: contents; }
+  .dc-followups { order: 1; } .dc-attention { order: 2; } .dc-pipeline { order: 3; } .dc-trend { order: 4; }
+  .dc-sources { order: 5; } .dc-recent { order: 6; } .dc-team { order: 7; } .dc-activity { order: 8; } .dc-quick { order: 9; }
+  .dash-band.two { grid-template-columns: minmax(0, 1fr); }
+  .donut-wrap { flex-direction: row; justify-content: center; flex-wrap: wrap; }
+  .legend { width: auto; min-width: 220px; }
+}
+@media (max-width: 640px) {
+  .dash-hero { align-items: stretch; }
+  /* Date filters + "Add New Lead" stay on ONE horizontal line on phones (was: stacked in a column). The filter group
+     shrinks (min-width:0) and the button keeps its natural width, so nothing wraps down to 320px. */
+  .dash-hero-actions { flex: 1 1 100%; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .segmented { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 0; min-width: 0; }
+  .segmented a { min-width: 0; padding: 8px 4px; font-size: 12.5px; }
+  .dash-hero-actions .btn-primary { flex: 0 0 auto; width: auto; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 12px; font-size: 13px; }
+  .kpi-grid { gap: var(--space-3); }
+  .kpi { padding: var(--space-4); } .kpi-value { font-size: clamp(20px, 6.4vw, var(--fs-2xl)); }
+  .kpi-top { gap: var(--space-2); } .kpi-icon { width: 32px; height: 32px; } .kpi-label { line-height: 1.25; }
+  .card-head { flex-wrap: wrap; }
+  .kpi-spark { height: 28px; }
+  /* narrow cards: let the caption wrap (max 2 lines) instead of cutting off what the sparkline shows */
+  .kpi-cap { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.6em; }
+  .card { padding: var(--space-4); } .card-head.padded { padding: var(--space-4) var(--space-4) 0; }
+  .chart-box { height: 200px; }
+  .pipe-row { grid-template-columns: minmax(0, 1fr) 40px 48px; row-gap: 6px; }
+  .pipe-bar { grid-column: 1 / -1; grid-row: 2; }
+  .pipe-amt { display: none; }
+  .snapshot.wide { padding: var(--space-3) var(--space-4) var(--space-4); }
+}
+@media (max-width: 380px) { .kpi-grid { grid-template-columns: minmax(0, 1fr); } }
+/* "Needs your attention": on narrow phones the action drops under the text instead of squeezing it */
+@media (max-width: 480px) {
+  .insights li { grid-template-columns: auto minmax(0, 1fr); }
+  .insights li > :last-child:not(.ins-text) { grid-column: 2; justify-self: start; }
+  /* team rows: name on its own line, "N approved of M leads" beneath, so neither is squeezed */
+  .team-row { flex-direction: column; gap: 2px; }
+  .team-row span { white-space: normal; }
+}
+
+/* Recent leads in card mode (<=1023px): no checkbox column here, so no 38px indent; labels stay on one line and values wrap safely. */
+.dc-recent .data-table.rt-card.lead-cards tbody tr td.c-name { padding-left: 0; }
+.dc-recent .data-table.rt-card.lead-cards tbody tr td::before { white-space: nowrap; max-width: none; }
+.dc-recent .data-table.rt-card.lead-cards tbody tr td { flex-wrap: wrap; row-gap: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* Recent leads table: tighter cells so all columns fit in the 8-col card */
+@media (min-width: 1024px) {
+  .card.flush .lead-cards th, .card.flush .lead-cards td { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .card.flush .lead-cards th:first-child, .card.flush .lead-cards td:first-child { padding-left: var(--space-5); }
+}
+@media (min-width: 1024px) and (max-width: 1500px) {
+  .card.flush .lead-cards th:nth-child(5), .card.flush .lead-cards td:nth-child(5) { display: none; }
+}
+
+/* Follow-up widget rows: link + Mark Done form side by side (a form cannot live inside the row link) */
+.list li.fu-row { display: flex; align-items: center; gap: var(--space-2); }
+.list li.fu-row > a { flex: 1; min-width: 0; }
+.fu-row form { margin: 0; flex-shrink: 0; }
+.fu-tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+@media (max-width: 360px) {
+  .dash-hero-actions { gap: 6px; }
+  .segmented a { font-size: 11.5px; padding: 8px 2px; }
+  .dash-hero-actions .btn-primary { padding: 8px 9px; font-size: 12px; }
+}

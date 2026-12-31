@@ -1,0 +1,110 @@
+/* Growwex CRM upgrade: dynamic Create Lead, requirement admin, credentials, auth pages + CRM-wide responsive fixes.
+   Loaded after style.css; uses only the existing design tokens. Breakpoints: <=480 phone, <=768 tablet, >768 desktop. */
+
+/* ---------- Create / Edit Lead: roomy two-column grid on tablet+desktop, single column on phones ---------- */
+.lead-form-panel { max-width: 920px; }
+.lead-form-body { padding: clamp(14px, 3vw, 24px); }
+.form-grid { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 18px; }
+.form-grid > .field-group { min-width: 0; }
+@media (min-width: 768px) {
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-grid > .span-2 { grid-column: 1 / -1; }
+}
+.req-star { color: var(--danger-600); font-weight: 700; }
+.req-star[hidden] { display: none; }
+.req-section { margin: 6px 0 10px; padding: 14px 14px 2px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2, #f8f9fc); }
+.dynamic-fields:empty { display: none; }
+.dup-warning { margin: 14px 0; }
+.dup-list { margin: 8px 0 10px 18px; padding: 0; }
+.check-row { display: flex; align-items: center; gap: 8px; font-weight: 600; min-height: 44px; }
+.check-row input { width: 20px; height: 20px; }
+
+/* ---------- searchable requirement combobox ---------- */
+.req-combo { position: relative; }
+.req-search { width: 100%; padding-right: 40px; }
+.req-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: transparent; font-size: 22px; line-height: 1; color: var(--ink-500, #6b7385); cursor: pointer; border-radius: 8px; }
+.req-clear[hidden] { display: none; }
+.req-clear:hover { background: var(--ink-100); }
+.req-list { position: absolute; z-index: 50; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: min(340px, 55vh); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
+.req-list[hidden] { display: none; }
+.req-group { padding: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-500, #6b7385); }
+.req-opt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 10px; min-height: 44px; border-radius: 8px; cursor: pointer; }
+.req-opt:hover, .req-opt[aria-selected="true"] { background: var(--brand-50); }
+.req-opt-name { font-weight: 600; overflow-wrap: anywhere; }
+.req-opt-hi { font-size: 12.5px; color: var(--ink-500, #6b7385); overflow-wrap: anywhere; }
+.req-empty { padding: 12px; color: var(--ink-500, #6b7385); font-size: 13.5px; }
+
+/* ---------- admin: requirements + credentials pages ---------- */
+.admin-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.admin-toolbar .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.req-cat { margin-bottom: 18px; }
+.req-cat-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.req-cat-head h2 { margin: 0; font-size: var(--fs-lg); }
+.chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--ink-100); color: var(--ink-700, #3b4254); }
+.chip-ok { background: var(--success-50); color: var(--success-700); }
+.chip-off { background: var(--danger-50); color: var(--danger-700); }
+.chip-warn { background: var(--warning-50); color: var(--warning-700); }
+.table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.row-actions form { display: inline; }
+.btn-sm { padding: 6px 10px; font-size: 12.5px; min-height: 34px; }
+.narrow-form { max-width: 640px; }
+.cred-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .cred-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.auth-note { font-size: 13px; color: var(--ink-500, #6b7385); margin-top: 12px; }
+
+/* ---------- CRM-wide responsive safety net ---------- */
+html { -webkit-text-size-adjust: 100%; }
+img, svg, video { max-width: 100%; height: auto; }
+input, select, textarea { max-width: 100%; }
+/* iOS Safari zooms the page when a focused input is under 16px: keep every form control at 16px on phones. */
+@media (max-width: 768px) {
+  input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="number"],
+  input[type="search"], input[type="url"], select, textarea { font-size: 16px; min-height: 44px; }
+  .btn-primary, .btn-secondary, .btn-danger, .btn-ghost { min-height: 44px; }
+  .panel, .card { max-width: 100%; }
+  table { max-width: 100%; }
+  .page-header { flex-wrap: wrap; gap: 8px; }
+  .page-header h1 { overflow-wrap: anywhere; }
+  /* Any table that is not already converted to cards by responsive_tables.js scrolls inside its own box. */
+  .panel > table, .panel-body > table, .card > table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 480px) {
+  .lead-form-body { padding: 14px 12px; }
+  .req-section { padding: 12px 10px 0; }
+  .row-actions .btn-sm { flex: 1 1 auto; }
+}
+/* Respect iPhone notch / home bar in landscape. */
+@supports (padding: max(0px)) {
+  body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+
+/* ---------- performance: skeletons, lazy states, load-more, fewer layout shifts ---------- */
+.skeleton-rows { padding: 14px 16px; display: grid; gap: 12px; }
+.skeleton-rows i, .chart-box[data-chart-state="loading"]::after {
+  display: block; height: 14px; border-radius: 7px; background-color: var(--ink-100);
+  animation: gx-skeleton 1.4s ease-in-out infinite;
+}
+.skeleton-rows i:nth-child(2) { width: 82%; }
+.skeleton-rows i:nth-child(3) { width: 64%; }
+@keyframes gx-skeleton { 50% { opacity: .5; } }
+.widget-body { min-height: 168px; }                         /* reserved height: the card filling in does not push content */
+.widget-body[data-widget-state="ready"] { min-height: 0; }
+.widget-error, .chart-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px; color: var(--danger-700); font-size: 14px; }
+.chart-box { position: relative; }
+.chart-box[data-chart-state="loading"]::after { content: ""; position: absolute; inset: 12px; height: auto; border-radius: 12px; pointer-events: none; }
+.chart-box .chart-error { position: absolute; inset: 0; background: var(--surface); justify-content: center; text-align: center; }
+.load-more { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding-top: 10px; }
+.load-more[hidden] { display: none; }
+.pagination { flex-wrap: wrap; }
+
+/* Below-the-fold dashboard band: the browser may skip its rendering work until it scrolls near (low-end phones). */
+.dash-band.two { content-visibility: auto; contain-intrinsic-size: auto 280px; }
+
+/* Web-font swap without a jump: while Inter downloads, the fallback is scaled to Inter's metrics (font-display is already swap). */
+@font-face {
+  font-family: "Inter Fallback"; src: local("Arial"); size-adjust: 107.4%;
+  ascent-override: 90.2%; descent-override: 22.5%; line-gap-override: 0%;
+}
+:root { --font-sans: "Inter", "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Devanagari", "Nirmala UI", Roboto, "Helvetica Neue", Arial, sans-serif; }

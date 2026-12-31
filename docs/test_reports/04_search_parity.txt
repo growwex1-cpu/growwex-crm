@@ -1,0 +1,2 @@
+fixture: 26 queries x 44 requirements
+search parity OK: 1144 scores + 26 rankings identical between Python and JavaScript

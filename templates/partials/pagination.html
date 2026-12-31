@@ -1,0 +1,18 @@
+{% if page.paginator.num_pages > 1 %}
+<div class="pagination">
+  <div>Showing <span data-range>{{ page.start_index }}–{{ page.end_index }}</span> of {{ page.paginator.count }}
+  </div>
+  <div class="pages">
+    {% if page.has_previous %}<a href="?{{ querystring }}{% if querystring %}&{% endif %}{{ page_param|default:"page" }}={{ page.previous_page_number }}">← Prev</a>{% else %}<a class="disabled">← Prev</a>{% endif %}
+    <span class="cur">Page {{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?{{ querystring }}{% if querystring %}&{% endif %}{{ page_param|default:"page" }}={{ page.next_page_number }}">Next →</a>{% else %}<a class="disabled">Next →</a>{% endif %}
+  </div>
+  {% if load_more and page.has_next %}
+  {# Shown only by static/js/load_more.js (hidden until JavaScript runs); Prev/Next above stay the no-JS fallback. #}
+  <div class="load-more" data-load-more hidden>
+    <button type="button" class="btn-secondary" data-url="?{{ querystring }}{% if querystring %}&{% endif %}{{ page_param|default:"page" }}={{ page.next_page_number }}&rows=1" data-total="{{ page.paginator.count }}">Load more</button>
+    <span class="muted" data-load-more-status role="status" aria-live="polite"></span>
+  </div>
+  {% endif %}
+</div>
+{% endif %}

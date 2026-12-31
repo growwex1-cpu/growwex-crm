@@ -1,0 +1,65 @@
+{
+  "_readme": "Paste into an n8n workflow (select all nodes in n8n, paste). Put 'Is Test Event?' right after the Webhook node. Connect its FALSE (bottom) output to the workflow's current first node. TRUE answers 200 and stops: no e-mail, no WhatsApp, no sheet row. Works with the Webhook node's 'Respond: When last node finishes' mode.",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1f0c9d2-0000-4000-8000-0000000000a1",
+              "leftValue": "={{ $json.body.event }}",
+              "rightValue": "webhook_test",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c9d2-0000-4000-8000-0000000000b1",
+      "name": "Is Test Event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Growwex CRM 'Test Connection': acknowledge and stop. Nothing else may run for this event.\nreturn [{ json: { ok: true, test: true, message: 'webhook_test acknowledged; no action taken' } }];"
+      },
+      "id": "a1f0c9d2-0000-4000-8000-0000000000c1",
+      "name": "Test Event OK (no action)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        -120
+      ]
+    }
+  ],
+  "connections": {
+    "Is Test Event?": {
+      "main": [
+        [
+          {
+            "node": "Test Event OK (no action)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  }
+}

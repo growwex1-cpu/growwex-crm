@@ -1,0 +1,23 @@
+{% load ui %}<div class="ws" data-ws>
+  <button type="button" class="ws-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="wsPanel" aria-label="Switch workspace. Current: {{ workspaces.current.name }}">
+    {% icon workspaces.current.icon 'ws-icon' %}<span class="ws-name">{{ workspaces.current.name }}</span>{% icon 'chevron-down' 'ws-icon ws-caret' %}
+  </button>
+  <div class="ws-backdrop" hidden></div>
+  <div class="ws-panel" id="wsPanel" role="dialog" aria-labelledby="wsTitle" hidden tabindex="-1">
+    <div class="ws-head"><strong id="wsTitle">Workspaces</strong><button type="button" class="ws-close" aria-label="Close workspace selector">&times;</button></div>
+    <ul class="ws-list">
+      {% for w in workspaces.items %}
+      <li class="ws-item{% if w.active %} is-active{% endif %}">
+        {% if w.reason %}
+        <div class="ws-go is-off" aria-disabled="true"><span class="ws-badge">{% icon w.icon 'ws-icon' %}</span><span class="ws-text"><b>{{ w.name }}</b><small>{{ w.reason }}</small></span></div>
+        {% else %}
+        <a class="ws-go" href="{% url 'workspace_go' w.key %}"{% if w.active %} aria-current="true"{% endif %}><span class="ws-badge">{% icon w.icon 'ws-icon' %}</span><span class="ws-text"><b>{{ w.name }}</b><small>{{ w.about }}</small></span>{% if w.active %}<span class="ws-now">Current</span>{% endif %}</a>
+        <details class="ws-more"{% if w.active %} open{% endif %}><summary>Pages<span class="ws-sr"> in {{ w.name }}</span></summary>
+          <ul>{% for l in w.links %}<li><a href="{{ l.url }}"{% if l.active %} aria-current="page"{% endif %}>{{ l.label }}</a></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>

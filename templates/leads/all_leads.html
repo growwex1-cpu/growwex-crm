@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}All Leads · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header with-actions">
+  <div>
+    <h1>{{ title }}</h1>
+    <p>{{ subtitle }} <span class="muted">{{ total_count }} record{{ total_count|pluralize }}.</span></p>
+  </div>
+</div>
+<div class="panel">
+  {% include "partials/lead_filters.html" %}
+  {% include "partials/lead_table.html" %}
+</div>
+{% endblock %}
+

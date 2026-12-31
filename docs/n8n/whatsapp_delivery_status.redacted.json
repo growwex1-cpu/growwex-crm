@@ -1,0 +1,344 @@
+{
+  "name": "WhatsApp Delivery Status",
+  "nodes": [
+    {
+      "parameters": {
+        "multipleMethods": true,
+        "path": "whatsapp-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "af315e9d-a2ea-4bf9-839a-3935bda08b69",
+      "name": "Meta Webhook (GET + POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        1472,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Classifies ONE incoming request into: verification | status | incoming_message | whatsapp_other | unknown\n// n8n Webhook node (v2.x) output = { headers, params, query, body }. Meta POSTs application/json, so $json.body is the parsed WhatsApp payload.\nconst j = $input.first().json || {};\nconst q = j.query || {};\nconst EXPECTED_VERIFY_TOKEN = 'REPLACE_WITH_A_NEW_VERIFY_TOKEN'; // Verify Token only - NOT the Meta access token\n\nconst asObj = (v) => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return null; } }\n  return (v && typeof v === 'object') ? v : null;\n};\nconst isWa = (o) => !!o && (o.object === 'whatsapp_business_account' || Array.isArray(o.entry));\n\n// Primary: body. Small fallbacks only (body.body, root) so a proxy/version difference cannot silently drop events.\nlet payload = null, payload_source = 'none';\nfor (const [src, o] of [['body', asObj(j.body)], ['body.body', asObj(j.body && j.body.body)], ['root', j]]) {\n  if (isWa(o)) { payload = o; payload_source = src; break; }\n}\n\n// hub.* parameters (literal 'hub.mode' keys, or nested hub:{mode})\nconst hub = (k) => { const v = q['hub.' + k] ?? (q.hub && q.hub[k]); return (v === undefined || v === null) ? '' : String(v); };\nconst mode = hub('mode'), token = hub('verify_token'), challenge = hub('challenge');\nconst has_hub = mode !== '' || token !== '' || challenge !== '';\n\n// Count outgoing statuses[] and incoming messages[] across every entry/change.\nlet status_count = 0, message_count = 0;\nif (payload) {\n  for (const entry of (payload.entry || [])) {\n    for (const change of (entry.changes || [])) {\n      const v = change.value || {};\n      if (Array.isArray(v.statuses)) status_count += v.statuses.length;\n      if (Array.isArray(v.messages)) message_count += v.messages.length;\n    }\n  }\n}\n\nlet event_type = 'unknown';\nif (has_hub && !payload) event_type = 'verification';\nelse if (payload && status_count > 0) event_type = 'status';\nelse if (payload && message_count > 0) event_type = 'incoming_message';\nelse if (payload) event_type = 'whatsapp_other';\n\nreturn [{ json: {\n  event_type,\n  is_verification: event_type === 'verification',\n  valid: mode === 'subscribe' && token === EXPECTED_VERIFY_TOKEN && challenge !== '',\n  challenge,\n  has_statuses: status_count > 0,\n  status_count,\n  message_count,\n  payload_source,\n  body_type: typeof j.body,\n  body_keys: (j.body && typeof j.body === 'object') ? Object.keys(j.body) : [],\n  payload\n} }];"
+      },
+      "id": "37074870-70b9-41f0-8c66-4b952dc980b7",
+      "name": "Classify Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "b3000001-0000-4000-8000-000000000003-c",
+              "leftValue": "={{ $json.is_verification }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1067e600-a2d0-4988-9c18-12d32fd61a68",
+      "name": "Is Verification?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "b3000001-0000-4000-8000-000000000004-c",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0104483f-d636-486b-b95b-f0b5fc7ea8e4",
+      "name": "Token Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2192,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.challenge }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain"
+              }
+            ]
+          }
+        }
+      },
+      "id": "cc203876-d43b-40b2-be4c-482c8c0f09a1",
+      "name": "Respond Challenge (200)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2432,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Verification failed",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "268de1c7-6667-4442-bb8a-1f9999b4a826",
+      "name": "Respond Forbidden (403)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2432,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "EVENT_RECEIVED",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "afad8a9f-ea50-43f1-89a3-f731824b2b22",
+      "name": "Respond OK (200)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2192,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "b3000001-0000-4000-8000-000000000010-c",
+              "leftValue": "={{ $json.has_statuses }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c4c7cdd4-0bd4-4bae-958b-429a9759731c",
+      "name": "Has statuses[]?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2432,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One output item per outgoing status (sent / delivered / read / failed). Incoming messages[] are never turned into statuses.\n// Only Meta's own values are output; absent values are '' (error fields) or null (objects). No credential is touched.\nconst out = [];\nfor (const item of $('Classify Request').all()) { // original request - independent of the Respond node\n  const payload = item.json.payload;\n  if (!payload) continue;\n  for (const entry of (payload.entry || [])) {\n    for (const change of (entry.changes || [])) {\n      const v = change.value || {};\n      for (const s of (v.statuses || [])) {\n        const errors = Array.isArray(s.errors) ? s.errors : [];\n        const e0 = errors[0] || {};\n        const status = s.status ?? '';\n        const e_code = (e0.code !== undefined && e0.code !== null) ? e0.code : '';\n        const e_details = (e0.error_data && e0.error_data.details) ? e0.error_data.details : '';\n        let summary = String(status || 'unknown').toUpperCase() + ' | to ' + (s.recipient_id ?? '?') + ' | ' + (s.id ?? '?');\n        if (status === 'failed' || errors.length) {\n          summary += ' | ERROR ' + (e_code === '' ? '?' : e_code) + ' | ' + (e0.title ?? '') + ' | ' + (e0.message ?? '') + (e_details ? ' | ' + e_details : '');\n        }\n        out.push({ json: {\n          summary,\n          message_id: s.id ?? '',\n          status,\n          timestamp: s.timestamp ?? '',\n          timestamp_iso: s.timestamp ? new Date(Number(s.timestamp) * 1000).toISOString() : '',\n          recipient_id: s.recipient_id ?? '',\n          phone_number_id: (v.metadata && v.metadata.phone_number_id) ?? '',\n          display_phone_number: (v.metadata && v.metadata.display_phone_number) ?? '',\n          waba_id: entry.id ?? '',\n          field: change.field ?? '',\n          error_code: e_code,\n          error_title: e0.title ?? '',\n          error_message: e0.message ?? '',\n          error_details: e_details,\n          error_href: e0.href ?? '',\n          errors,                           // full Meta error array, untouched\n          conversation: s.conversation ?? null,\n          pricing: s.pricing ?? null,\n          received_at: new Date().toISOString(),\n          raw_status: s\n        } });\n      }\n    }\n  }\n}\nreturn out;"
+      },
+      "id": "044f5a61-e0bb-43d0-b338-75db043f1853",
+      "name": "Extract Statuses",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2672,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// FALSE branch of \"Has statuses[]?\": one clean item per incoming WhatsApp message (value.messages[]).\n// Reads the original request from Classify Request (same approach as Extract Statuses), so it does not depend on the Respond node.\n// Only Meta's own values are output; absent values are '' (text fields) or null (objects). No credential is touched.\nconst out = [];\nfor (const item of $('Classify Request').all()) {\n  const payload = item.json.payload;\n  if (!payload) continue;\n  for (const entry of (payload.entry || [])) {\n    for (const change of (entry.changes || [])) {\n      const v = change.value || {};\n      const contacts = Array.isArray(v.contacts) ? v.contacts : [];\n      for (const m of (v.messages || [])) {\n        const type = m.type ?? '';\n        let text = '';\n        if (type === 'text') text = (m.text && m.text.body) ?? '';\n        else if (type === 'button') text = (m.button && m.button.text) ?? '';\n        else if (type === 'interactive' && m.interactive) {\n          const r = m.interactive.button_reply || m.interactive.list_reply || {};\n          text = r.title ?? '';\n        }\n        const contact = contacts.find(c => c && c.wa_id === m.from) || {};\n        out.push({ json: {\n          event_type: 'incoming_message',\n          message_id: m.id ?? '',\n          from: m.from ?? '',\n          from_user_id: m.from_user_id ?? '',   // only filled if Meta sends it in this payload\n          contact_name: (contact.profile && contact.profile.name) ?? '',\n          message_type: type,\n          message_text: text,\n          timestamp: m.timestamp ?? '',\n          timestamp_iso: m.timestamp ? new Date(Number(m.timestamp) * 1000).toISOString() : '',\n          phone_number_id: (v.metadata && v.metadata.phone_number_id) ?? '',\n          display_phone_number: (v.metadata && v.metadata.display_phone_number) ?? '',\n          waba_id: entry.id ?? '',\n          field: change.field ?? '',\n          context: m.context ?? null,\n          received_at: new Date().toISOString(),\n          raw_message: m,                       // full Meta message object, untouched\n          contacts                              // Meta contacts[] for this change, untouched\n        } });\n      }\n    }\n  }\n}\nreturn out;"
+      },
+      "id": "cc9f1b4d-499e-4208-940a-2546e862cc17",
+      "name": "Process Incoming Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2672,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "**WhatsApp Delivery Status** (separate from the CRM workflow)\n\nOne webhook, path `whatsapp-webhook`, GET + POST.\nGET  -> verification: echo hub.challenge (200) or 403.\nPOST -> reply 200 FIRST (Respond OK), then:\n  statuses[] present -> Extract Statuses (1 item per sent/delivered/read/failed)\n  no statuses[] -> Process Incoming Message (1 item per incoming message: from, message_text, ...)\n  other / unknown payloads -> no output (see `event_type` in Classify Request output)\n\nRead results: Executions -> `Extract Statuses` / `Process Incoming Message` (`summary`, `status`, `error_code`, `error_message`).",
+        "height": 260,
+        "width": 560,
+        "color": 4
+      },
+      "id": "feab47ab-e1c6-457b-9665-9f2dea98ef33",
+      "name": "Note - how this works",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Meta Webhook (GET + POST)": {
+      "main": [
+        [
+          {
+            "node": "Classify Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Request": {
+      "main": [
+        [
+          {
+            "node": "Is Verification?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Verification?": {
+      "main": [
+        [
+          {
+            "node": "Token Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond OK (200)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Valid?": {
+      "main": [
+        [
+          {
+            "node": "Respond Challenge (200)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Forbidden (403)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond OK (200)": {
+      "main": [
+        [
+          {
+            "node": "Has statuses[]?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has statuses[]?": {
+      "main": [
+        [
+          {
+            "node": "Extract Statuses",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process Incoming Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "redacted",
+  "meta": {},
+  "nodeGroups": [],
+  "id": "redacted",
+  "tags": []
+}

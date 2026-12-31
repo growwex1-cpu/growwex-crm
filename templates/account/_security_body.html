@@ -1,0 +1,55 @@
+{% load static %}
+<style>.sec-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:14px}.sec-card h2{margin:0 0 10px;font-size:1.05rem}.sec-item{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.sec-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sec-row input{max-width:100%}</style>
+<div class="page-head"><h1>Account Security</h1></div>
+{% if failed_24h or recovery_24h %}<div class="alert alert-error" role="alert">Last 24 hours: {{ failed_24h }} failed attempt(s), {{ recovery_24h }} recovery code(s) used. If this was not you, change your password and sign out other sessions.</div>{% endif %}
+<section class="sec-card">
+  <h2>Sign-in methods</h2>
+  <p>Two-step verification is <b>{% if enrolled or passkeys %}on{% else %}off{% endif %}</b>{% if required %} and required for your account{% endif %}.</p>
+  <p>Authenticator app: <b>{% if enrolled %}set up{% else %}not set up{% endif %}</b>{% if not enrolled %} · <a href="{{ u.mfa_enrol }}">Set up</a>{% endif %}</p>
+  <p>Password: <a href="{% url 'password_change' %}">Change password</a></p>
+  <p>Recovery codes left: <b>{{ remaining }}</b></p>
+  {% if enrolled or passkeys %}
+  <form method="post" action="{{ u.mfa_regenerate }}" class="sec-row">{% csrf_token %}
+    {% if enrolled %}<input type="password" name="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required>
+    <input type="text" name="code" placeholder="6-digit code" inputmode="numeric" aria-label="Authenticator code" required>{% endif %}
+    <button class="btn btn-secondary" type="submit">New recovery codes</button>
+    {% if enrolled %}<button class="btn btn-secondary" type="submit" formaction="{{ u.mfa_disable }}">Remove authenticator</button>{% endif %}
+  </form>
+  {% endif %}
+</section>
+<section class="sec-card">
+  <h2>Passkeys and devices</h2>
+  {% for p in passkeys %}
+  <div class="sec-item"><div><b>{{ p.name }}</b><br><small>Added {{ p.created_at|date:"d M Y" }} · Last used {{ p.last_used_at|date:"d M Y H:i"|default:"never" }}</small></div>
+    <form method="post" action="{% if ns == 'platform' %}{% url 'platform:passkey_rename' p.pk %}{% else %}{% url 'account:passkey_rename' p.pk %}{% endif %}" class="sec-row">{% csrf_token %}
+      <input type="text" name="name" value="{{ p.name }}" maxlength="60" aria-label="Device name"><button class="btn btn-secondary" type="submit">Rename</button></form>
+    <form method="post" action="{% if ns == 'platform' %}{% url 'platform:passkey_revoke' p.pk %}{% else %}{% url 'account:passkey_revoke' p.pk %}{% endif %}">{% csrf_token %}<button class="btn btn-secondary" type="submit">Remove</button></form>
+  </div>
+  {% empty %}<p>No passkeys yet.</p>{% endfor %}
+  {% if passkeys_on %}
+  <div data-passkey="register" data-options="{{ u.passkey_register_options }}" data-verify="{{ u.passkey_register_verify }}" class="sec-row">
+    {% csrf_token %}
+    {% if not enrolled and not passkeys %}<input type="password" placeholder="Password" aria-label="Password" data-passkey-password>{% endif %}
+    <input type="text" maxlength="60" placeholder="Device name" aria-label="Device name" data-passkey-name>
+    <button class="btn btn-primary" type="button" data-passkey-go>Add passkey</button>
+    <p class="alert alert-error" role="alert" data-passkey-error hidden></p>
+  </div>
+  {% if enrolled or passkeys %}<p><small>If asked, <a href="{{ u.reauth }}?next={{ u.security }}">confirm it's you</a> first.</small></p>{% endif %}
+  {% else %}<p>Passkeys are not configured on this server.</p>{% endif %}
+</section>
+<section class="sec-card">
+  <h2>Active sessions</h2>
+  {% for s in sessions %}
+  <div class="sec-item"><div><b>{% if s.sid == current_sid %}This device{% else %}{{ s.user_agent|truncatechars:60|default:"Unknown device" }}{% endif %}</b><br>
+    <small>Started {{ s.created_at|date:"d M Y H:i" }} · Last seen {{ s.last_seen_at|date:"d M Y H:i" }}{% if s.ip %} · {{ s.ip }}{% endif %}</small></div>
+    {% if s.sid != current_sid %}<form method="post" action="{% if ns == 'platform' %}{% url 'platform:session_revoke' s.pk %}{% else %}{% url 'account:session_revoke' s.pk %}{% endif %}">{% csrf_token %}<button class="btn btn-secondary" type="submit">Sign out</button></form>{% endif %}
+  </div>
+  {% endfor %}
+  <form method="post" action="{{ u.sessions_revoke_others }}">{% csrf_token %}<button class="btn btn-secondary" type="submit">Sign out all other sessions</button></form>
+</section>
+<section class="sec-card">
+  <h2>Recent security activity</h2>
+  {% for e in events %}<div class="sec-item"><div><b>{{ e.action }}</b><br><small>{{ e.at|date:"d M Y H:i" }}{% if e.ip %} · {{ e.ip }}{% endif %} · {{ e.detail|truncatechars:80 }}</small></div></div>
+  {% empty %}<p>No activity yet.</p>{% endfor %}
+</section>
+<script src="{% static 'js/webauthn.js' %}" defer></script>

@@ -1,0 +1,145 @@
+{% load static ui %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ page_title }} · Growwex Engage AI</title>
+{# Private application: never indexed. (The X-Robots-Tag header is also sent by engage.seo.NoIndexMiddleware.) #}
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1D6BF3">
+<link rel="preload" href="{% static 'fonts/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{% static 'engage/css/engage.css' %}">
+<link rel="stylesheet" href="{% static 'css/workspace.css' %}">
+<script src="{% static 'js/workspace.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'css/polish.css' %}">
+<link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
+<link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+<script nonce="{{ request.csp_nonce }}">
+  /* Apply the saved Engage theme before first paint (no flash). Engage only: CRM pages never read this key. */
+  try {
+    var m = localStorage.getItem('engage.theme') || 'system';
+    if (m === 'dark' || (m !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.setAttribute('data-theme', 'dark');
+  } catch (e) {}
+</script>
+{% block extra_head %}{% endblock %}
+<script src="{% static 'js/ui_actions.js' %}" defer></script>
+</head>
+<body class="eg">
+<a class="eg-skip" href="#egMain">Skip to content</a>
+<div class="eg-app">
+
+  <aside class="eg-sidebar" id="egSidebar" aria-label="Engage AI navigation">
+    <div class="eg-sidebar-head">
+      <a class="eg-brand" href="{% url 'engage:overview' %}" aria-label="Growwex Engage AI home">
+        {# The shipped logo files read "Growwex CRM", so Engage AI uses the brand mark + wordmark text instead of changing brand assets. #}
+        <img class="eg-brand-mark-img" src="{% static 'img/growwex-mark.svg' %}" alt="" width="32" height="32" loading="eager" decoding="async">
+        <span class="eg-wordmark">Growwex</span>
+        <span class="eg-product-tag">Engage AI</span>
+      </a>
+    </div>
+    <nav class="eg-nav" aria-label="Engage AI sections">
+      {% for section in nav_sections %}
+        <div class="eg-nav-label">{{ section.label }}</div>
+        {% for item in section.items %}
+          <a href="{{ item.url }}" title="{{ item.label }}{% if item.planned %} (coming soon){% endif %}"
+             class="{% if item.planned %}is-planned{% endif %}"{% if item.active %} aria-current="page"{% endif %}>
+            {% icon item.icon 'eg-icon' %}
+            <span class="eg-nav-text">{{ item.label }}{% if item.planned %}<span class="eg-sr"> (coming soon)</span>{% endif %}</span>
+            {% if item.admin_only %}<span class="eg-tag eg-tag-admin" aria-hidden="true">Admin</span>{% elif item.planned %}<span class="eg-tag" aria-hidden="true">Soon</span>{% endif %}
+          </a>
+        {% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="eg-sidebar-foot">
+      <a class="eg-btn eg-btn-secondary eg-btn-sm" style="width:100%" href="{{ crm_home_url }}">{% icon 'arrow-left' 'eg-icon eg-icon-sm' %}Back to Growwex CRM</a>
+    </div>
+  </aside>
+  <div class="eg-backdrop" id="egBackdrop" aria-hidden="true"></div>
+
+  <div class="eg-main">
+    <header class="eg-header">
+      <button type="button" class="eg-icon-btn eg-menu-btn" id="egMenuBtn" aria-label="Open navigation" aria-controls="egSidebar" aria-expanded="false">{% icon 'menu' 'eg-icon' %}</button>
+      <a class="eg-header-brand" href="{% url 'engage:overview' %}" aria-label="Growwex Engage AI home"><img src="{% static 'img/growwex-mark.svg' %}" alt="" width="26" height="26"></a>
+
+      {% include "partials/workspace_switcher.html" %}
+
+      <div class="eg-header-spacer"></div>
+
+      {% if attendance and attendance.state == 'active' %}
+      <a class="eg-att" href="{% url 'attendance' %}" title="Open attendance"><span class="eg-att-dot" aria-hidden="true"></span><span class="eg-att-label">Working · started {{ attendance.started_label }}</span><span class="eg-sr">Attendance: working</span></a>
+      {% endif %}
+
+      <div class="eg-menu" data-eg-menu>
+        <button type="button" class="eg-icon-btn" aria-haspopup="true" aria-expanded="false" aria-label="Change theme">{% icon 'sun' 'eg-icon' %}</button>
+        <div class="eg-menu-list" hidden role="menu" aria-label="Theme">
+          <div class="eg-menu-heading">Engage AI theme</div>
+          <button type="button" class="eg-menu-item" role="menuitem" data-eg-theme="light">{% icon 'sun' 'eg-icon' %}Light</button>
+          <button type="button" class="eg-menu-item" role="menuitem" data-eg-theme="dark">{% icon 'moon' 'eg-icon' %}Dark</button>
+          <button type="button" class="eg-menu-item" role="menuitem" data-eg-theme="system">{% icon 'monitor' 'eg-icon' %}System</button>
+        </div>
+      </div>
+
+      <div class="eg-menu" data-eg-menu>
+        <button type="button" class="eg-user-btn" aria-haspopup="true" aria-expanded="false">
+          <span class="eg-avatar" aria-hidden="true">{{ request.user|initials }}</span><span class="eg-user-name">{{ request.user|display_name }}</span>{% icon 'chevron-down' 'eg-icon eg-icon-sm' %}
+          <span class="eg-sr">Account menu</span>
+        </button>
+        <div class="eg-menu-list" hidden role="menu" aria-label="Account">
+          <a class="eg-menu-item" role="menuitem" href="{% url 'profile' %}">{% icon 'user' 'eg-icon' %}Profile</a>
+          <a class="eg-menu-item" role="menuitem" href="{% if tn_is_owner %}{% url 'platform:security' %}{% else %}{% url 'account:security' %}{% endif %}">{% icon 'shield-check' 'eg-icon' %}Account Security</a>
+          <a class="eg-menu-item" role="menuitem" href="{{ crm_home_url }}">{% icon 'arrow-left' 'eg-icon' %}Back to Growwex CRM</a>
+          <div class="eg-menu-sep"></div>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="eg-menu-item" role="menuitem">{% icon 'log-out' 'eg-icon' %}Log out</button></form>
+        </div>
+      </div>
+    </header>
+
+    <main class="eg-content" id="egMain" tabindex="-1">
+      {% if messages %}
+      <div class="eg-stack" style="gap:8px;margin-bottom:16px" role="status">
+        {% for message in messages %}<div class="eg-alert{% if message.tags == 'warning' or message.tags == 'error' %} eg-alert-warning{% endif %}">{% icon 'info' 'eg-icon' %}<span>{{ message }}</span></div>{% endfor %}
+      </div>
+      {% endif %}
+
+      {% include "engage/partials/breadcrumbs.html" %}
+      <div class="eg-page-head">
+        <div class="eg-page-head-text">
+          <h1>{{ page_title }}</h1>
+          {% if page_description %}<p>{{ page_description }}</p>{% endif %}
+        </div>
+        <div class="eg-page-actions">{% block page_actions %}{% endblock %}</div>
+      </div>
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <nav class="eg-bottom" aria-label="Quick navigation">
+    {% for section in nav_sections %}{% if forloop.counter <= 4 %}
+    <a href="{{ section.url }}"{% if section.active %} aria-current="page"{% endif %}>{% icon section.icon 'eg-icon' %}<span>{% if section.key == 'ai' %}AI{% else %}{{ section.label }}{% endif %}</span></a>
+    {% endif %}{% endfor %}
+    <button type="button" id="egMore" aria-controls="egSidebar" aria-haspopup="true">{% icon 'menu' 'eg-icon' %}<span>More</span></button>
+  </nav>
+</div>
+
+<div class="eg-toasts" id="egToasts" role="status" aria-live="polite"></div>
+
+{% if activity_cfg %}
+{# Same activity reporter as the CRM, so time spent in Engage AI is not mistaken for inactivity. The server stays authoritative. #}
+<div id="actCfg" hidden data-url="{% url 'activity_signal' %}" data-token="{{ csrf_token }}"
+     data-heartbeat="{{ activity_cfg.heartbeat }}" data-report-min="{{ activity_cfg.report_min }}"></div>
+<div id="actWarn" class="act-warn" role="alertdialog" aria-live="assertive" aria-labelledby="actWarnTitle" hidden data-activity-ignore>
+  <div class="act-warn-box">
+    <strong id="actWarnTitle">Activity warning</strong>
+    <p id="actWarnText">You have not used the CRM recently. You may be marked inactive soon. Please continue working.</p>
+    <button type="button" id="actWarnOk" class="att-btn">I'm Active</button>
+  </div>
+</div>
+<script src="{% static 'js/staff_activity.js' %}" defer></script>
+{% endif %}
+<script src="{% static 'engage/js/engage.js' %}" defer></script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

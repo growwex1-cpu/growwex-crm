@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Attendance · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Attendance</h1>
+  <p>Working hours {{ attendance.work_start_label }} – {{ attendance.work_end_label }} (Asia/Kolkata), lunch {{ attendance.lunch_minutes }} minutes. Times are recorded by the server.</p>
+</div>
+
+<div class="panel att-panel">
+  {% if attendance.state == 'not_started' and attendance.is_holiday %}
+    {# Holiday: the Start Day form is replaced by a status card. The server refuses Start Day too. #}
+    <div class="att-hero">
+      <div class="att-badge att-badge-holiday att-badge-lg">Holiday</div>
+      <div class="att-hero-title">Today is a holiday</div>
+      <dl class="att-facts">
+        <div><dt>Holiday</dt><dd>{{ attendance.holiday.name }}</dd></div>
+        <div><dt>{% if attendance.holiday.is_single_day %}Date{% else %}Dates{% endif %}</dt><dd>{{ attendance.holiday_label }}</dd></div>
+      </dl>
+      {% if attendance.holiday.reason %}<p class="muted">{{ attendance.holiday.reason }}</p>{% endif %}
+      <p class="muted">Attendance can't be started on a holiday and you won't be marked absent. Normal attendance resumes on the next working day.</p>
+    </div>
+  {% elif attendance.state == 'not_started' %}
+    <div class="att-hero">
+      <div class="att-hero-title">Ready to begin?</div>
+      <p class="muted">Start your day to unlock the CRM. You can start once per day.</p>
+      <form method="post" action="{% url 'attendance_start' %}" class="js-att-form">
+        {% csrf_token %}
+        <button type="submit" class="att-btn att-btn-start att-btn-lg" {% if not attendance.can_start %}disabled{% endif %}>Start Day</button>
+      </form>
+      {% if not attendance.can_start %}<p class="muted">Working hours are over for today.</p>{% endif %}
+    </div>
+  {% elif attendance.state == 'active' %}
+    <div class="att-hero">
+      <div class="att-badge att-badge-working att-badge-lg"><span class="att-dot"></span>Working</div>
+      <dl class="att-facts">
+        <div><dt>Started</dt><dd>{{ attendance.started_label }}</dd></div>
+        <div><dt>Worked</dt><dd>{{ attendance.worked_label }}</dd></div>
+        <div><dt>{% if attendance.auto_end_day_enabled %}Auto-ends{% else %}Scheduled end{% endif %}</dt><dd>{{ attendance.scheduled_end_label }}</dd></div>
+        {% if attendance.lunch.on_lunch %}<div><dt>Lunch</dt><dd>On lunch · ends {{ attendance.lunch.ends_at_label }}</dd></div>
+        {% elif attendance.lunch.taken %}<div><dt>Lunch</dt><dd>{{ attendance.lunch.duration_label }}{% if attendance.lunch.auto_ended %} (ended automatically){% endif %}</dd></div>{% endif %}
+      </dl>
+      <p class="muted">{% if attendance.auto_end_day_enabled %}Your day ends automatically at {{ attendance.scheduled_end_label }}, even if the CRM is closed. Lunch is not counted as working time.{% else %}Please end your day yourself. Lunch is not counted as working time.{% endif %}</p>
+      <form method="post" action="{% url 'attendance_end' %}" class="js-att-form">
+        {% csrf_token %}
+        <button type="submit" class="att-btn att-btn-end att-btn-lg">End Day</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="att-hero">
+      <div class="att-badge att-badge-ended att-badge-lg">Day Ended</div>
+      <dl class="att-facts">
+        <div><dt>Started</dt><dd>{{ attendance.started_label }}</dd></div>
+        <div><dt>Ended</dt><dd>{{ attendance.ended_label }}{% if attendance.auto_ended %} <span class="muted">(auto)</span>{% endif %}</dd></div>
+        {% if attendance.lunch.taken %}<div><dt>Lunch</dt><dd>{{ attendance.lunch.duration_label }}{% if attendance.lunch.auto_ended %} (ended automatically){% endif %}</dd></div>{% endif %}
+        <div><dt>Worked (lunch excluded)</dt><dd>{{ attendance.duration_label }}</dd></div>
+        <div><dt>Status</dt><dd>{{ attendance.status_label }}</dd></div>
+      </dl>
+      {% if attendance.auto_ended %}<p class="att-notice" role="status">Your day was ended automatically at {{ attendance.ended_label }}.</p>{% endif %}
+      <p class="muted">CRM access is locked until you start your day tomorrow.</p>
+    </div>
+  {% endif %}
+  {% if attendance.is_holiday and attendance.state != 'not_started' %}
+    <p class="muted" style="margin:16px 0 0;"><span class="badge info">Worked — Holiday Declared Later</span> Today was declared a holiday ({{ attendance.holiday.name }}, {{ attendance.holiday_label }}). Your attendance has been kept.</p>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-header"><h2>Verification</h2></div>
+  <div class="panel-body">
+    {% if verify_geofence or verify_ip or verify_device %}<p class="muted" style="margin-top:0;">Start Day is checked on the server{% if verify_geofence %} — <strong>allow precise location</strong> when your browser asks{% endif %}{% if verify_ip %} and connect to the <strong>office network</strong>{% endif %}. If a reading fails you can simply try again.</p>{% endif %}
+    {% if verify_device %}
+      {% if device_trusted %}
+        <p><span class="badge ok">This device is registered</span></p>
+      {% else %}
+        <p><span class="badge warn">This device isn't registered</span> — enter the enrolment code an admin gave you.</p>
+      {% endif %}
+    {% endif %}
+    <form method="post" action="{% url 'attendance_device_enroll' %}" class="inline-form">
+      {% csrf_token %}
+      <label>Enrolment code <input type="text" name="code" maxlength="12" autocomplete="off" placeholder="8-character code" style="text-transform:uppercase;"></label>
+      <button class="btn-secondary btn-sm">Register this device</button>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header"><h2>Recent days</h2></div>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Started</th><th>Ended</th><th>Duration</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for r in history %}
+        <tr class="{{ r.row_class }}"><td>{{ r.date|date:"d/m/Y" }} <span class="muted">{{ r.date|date:"D" }}</span></td><td>{{ r.started }}</td><td>{{ r.ended }}{% if r.auto_ended %} <span class="muted">(auto)</span>{% endif %}</td><td>{{ r.duration }}</td><td><span class="att-status att-status-{{ r.badge }}">{{ r.status }}</span>{% if r.is_holiday %} <span class="muted">{{ r.holiday_name }}{% if r.holiday_label %} · {{ r.holiday_label }}{% endif %}</span>{% endif %}{% if r.override %} <span class="muted">(admin start)</span>{% endif %}{% if r.holiday_later %} <span class="badge info">Worked — Holiday Declared Later</span>{% endif %}</td></tr>
+        {% empty %}
+        <tr><td colspan="5" class="muted">No attendance recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include "partials/pagination.html" with page=history_page querystring=history_qs %}
+  </div>
+</div>
+{% endblock %}

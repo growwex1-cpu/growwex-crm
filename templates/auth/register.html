@@ -1,0 +1,11 @@
+{% extends "auth/auth_base.html" %}
+{% load static ui %}
+{% block title %}Create account · {{ BRAND.product }}{% endblock %}
+{% block auth_content %}
+<div class="auth-heading"><h1>Create your account</h1><p>New accounts are set up as staff by default.</p></div>
+<form method="post" novalidate data-auth-form>{% csrf_token %}
+{% for f in form %}{% include "auth/_field.html" with field=f mark=True %}{% endfor %}
+<button type="submit" class="btn-primary auth-submit" data-submit><span class="auth-submit-label">Create Account</span><span class="auth-spinner" aria-hidden="true"></span></button>
+</form>
+<p class="auth-back"><a class="link" href="{% url 'login' %}">Back to sign in</a></p>
+{% endblock %}

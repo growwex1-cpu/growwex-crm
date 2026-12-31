@@ -1,0 +1,5 @@
+<div class="pf-field{% if f.errors %} err{% endif %}">
+  {% if f.field.widget.input_type == 'checkbox' and f.field.widget.allow_multiple_selected == False %}<label class="pf-check">{{ f }} {{ f.label }}</label>
+  {% else %}<label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} <i>*</i>{% endif %}</label>{{ f }}{% endif %}
+  {% if f.help_text %}<small>{{ f.help_text }}</small>{% endif %}{% for e in f.errors %}<small class="e">{{ e }}</small>{% endfor %}
+</div>

@@ -1,0 +1,1024 @@
+{
+  "name": "Kota Money Work Automation - Final Lead Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "**BEFORE activating (upgrade)**\n1. Run `setupTabs()` in the Apps Script project (creates Loans/Insurance/Property/Investments/Credit Cards/Industrial & Business Planning tabs, renames Sheet1 to Loans, renames the two legacy headers) and redeploy the Web App.\n2. Google Sheets node: tab name is now dynamic (`sheet_tab`). Confirm the credential. If your n8n version lacks the option `handlingExtraData`, set 'Handling extra fields' to Ignore in the node.\n3. Settings > Error workflow: pick 'Growwex - Error Notifier'.\n4. Rotate the Apps Script SHARED_SECRET (it is stored in this JSON): update Code.gs and the two Apps Script HTTP nodes.",
+        "height": 260,
+        "width": 420,
+        "color": 5
+      },
+      "id": "8a5cbddd-2b0e-4d4e-b54d-979d785dab67",
+      "name": "Note - placeholders",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "**Colour failure** -> stops the run with an error (Django gets a failure and retries).\n**Old-tab removal failure** (lead moved to another category) -> stops with an error; the retry is idempotent.\n**WhatsApp failure** -> logged, Gmail still sent. Sheet + colour are mandatory; notifications are secondary.\n**Duplicate notifications** are suppressed per Lead ID (Notification Dedupe).",
+        "height": 140,
+        "width": 560,
+        "color": 2
+      },
+      "id": "572b6357-ba2a-41f7-a298-f162aa6e3a2e",
+      "name": "Note - failure branches",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1616,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "kota-money-lead",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "4c3f27d6-1876-4d6e-bdaf-d30bf09fb690",
+      "name": "Webhook1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        464
+      ],
+      "webhookId": "27c7ed13-a5fd-4193-9be5-66f730c58285"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalises the Django payload. Never invents a Lead ID; never outputs \"undefined\".\nconst toStr = (v) => {\n  if (v === null || v === undefined) return '';\n  if (typeof v === 'object') return JSON.stringify(v);\n  return String(v).trim();\n};\nconst toBool = (v) => {\n  if (typeof v === 'boolean') return v;\n  if (typeof v === 'number') return v === 1;\n  if (typeof v === 'string') return ['true', '1', 'yes', 'y'].includes(v.trim().toLowerCase());\n  return false;\n};\nconst NA = (v) => (String(v ?? '').replace(/\\s+/g, ' ').trim() || 'NA');\nconst money = (v) => {\n  const s = toStr(v);\n  const n = Number(s.replace(/[₹,\\s]/g, ''));\n  return (s !== '' && !isNaN(n)) ? '₹' + n.toLocaleString('en-IN') : s;\n};\nconst FIELDS = ['event','lead_id','lead_reference_id','idempotency_key','sync_reason','date','name',\n  'contact_no','work_profile','income','requirement','loan_amount','bank_calling','status',\n  'reference_by','assigned_to','assigned_to_staff','reference_by_staff','email','city','source',\n  'interest','next_followup_date','contact_id','updated_at',\n  'amount','calling_on_behalf_of','requirement_category','requirement_category_key','sheet_tab',\n  'previous_sheet_tab','details'];\n\nreturn $input.all().map((item) => {\n  let raw = item.json.body;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  raw = raw || {};\n  // Handle harmless CRM webhook connection tests separately.\n  const isWebhookTest =\n    raw.event === 'webhook_test' ||\n    raw.test === true ||\n    raw.dry_run === true;\n\n  if (isWebhookTest) {\n    return {\n      json: {\n        ...item.json,\n        is_webhook_test: true,\n        body: {\n          ...raw,\n          event: 'webhook_test',\n          test: true,\n          dry_run: true\n        },\n        sheet_row: {},\n        notify: { wa_params: [] }\n      }\n    };\n  }\n  const body = {};\n  for (const k of FIELDS) body[k] = toStr(raw[k]);\n\n  // Permanent key: trim + uppercase only. Missing => fail loudly (Django will retry).\n  body.lead_reference_id = body.lead_reference_id.toUpperCase();\n  if (!body.lead_reference_id) {\n    throw new Error('lead_reference_id (Lead ID) is missing in the webhook payload - refusing to sync.');\n  }\n  if (!body.idempotency_key) body.idempotency_key = toStr((item.json.headers || {})['idempotency-key']);\n\n  // ---- Multi-tab Google Sheets (dynamic-requirements upgrade).\n  // Older Django payloads (no sheet_tab / sheet_row) still work: they fall back to the \"Loans\" tab and the\n  // legacy columns, so this workflow can be imported BEFORE the CRM is upgraded.\n  body.amount = body.amount || body.loan_amount;\n  body.calling_on_behalf_of = body.calling_on_behalf_of || body.bank_calling;\n  const cleanTab = (t) => String(t || '').replace(/[:\\\\\\/?*\\[\\]]/g, '-').replace(/\\s+/g, ' ').trim().slice(0, 100);\n  body.sheet_tab = cleanTab(body.sheet_tab) || 'Loans';\n  body.previous_sheet_tab = cleanTab(body.previous_sheet_tab);\n  if (body.previous_sheet_tab === body.sheet_tab) body.previous_sheet_tab = '';\n  // A cell that starts with = + - @ could be run as a formula by Sheets: neutralise it with a leading apostrophe.\n  const safeCell = (v) => {\n    let s = (v === null || v === undefined) ? '' : String(v).replace(/\\s+/g, ' ').trim().slice(0, 2000);\n    if (/^[=@]/.test(s)) return \"'\" + s;\n    // + or - is only safe when the WHOLE value is a plain number / phone number (digits, spaces, ( ) . , -)\n    if (/^[+\\-]/.test(s) && !/^[+\\-]?\\d[\\d\\s().,\\-]*$/.test(s)) return \"'\" + s;\n    return s;\n  };\n  let row = raw.sheet_row;\n  if (typeof row === 'string') { try { row = JSON.parse(row); } catch (e) { row = null; } }\n  const sheetRow = {};\n  if (row && typeof row === 'object' && !Array.isArray(row)) {\n    for (const [k, v] of Object.entries(row).slice(0, 60)) {\n      const key = String(k).replace(/\\s+/g, ' ').trim().slice(0, 100);\n      if (key) sheetRow[key] = safeCell(v);\n    }\n  } else {\n    Object.assign(sheetRow, {\n      'Date (DD/MM/YYYY)': safeCell(body.date), 'Full Name': safeCell(body.name), 'Contact No.': safeCell(body.contact_no),\n      'Work Profile': safeCell(body.work_profile), 'Income': safeCell(body.income), 'Requirement': safeCell(body.requirement),\n      'Amount': safeCell(body.amount), 'Calling On The Behalf Of': safeCell(body.calling_on_behalf_of),\n      'Status': safeCell(body.status), 'Reference by': safeCell(body.reference_by), 'Assigned To': safeCell(body.assigned_to),\n    });\n  }\n  sheetRow['Lead ID'] = body.lead_reference_id;   // the matching column is always the validated, upper-cased id\n\n  // New-lead flag: explicit is_new_lead wins. If absent, infer ONLY from sync_reason tokens\n  // \"created\"/\"converted\". Anything else => false (no notifications).\n  const hasFlag = raw.is_new_lead !== undefined && raw.is_new_lead !== null && raw.is_new_lead !== '';\n  if (hasFlag) {\n    body.is_new_lead = toBool(raw.is_new_lead);\n  } else {\n    const reasons = body.sync_reason.toLowerCase().split(/[,\\s]+/).filter(Boolean);\n    body.is_new_lead = reasons.includes('created') || reasons.includes('converted');\n  }\n\n // WhatsApp template variables ({{1}}..{{9}}) - never empty, no newlines\nconst wa_params = [\n  NA(body.date),              // {{1}} Date\n  NA(body.name),              // {{2}} Customer Name\n  NA(body.contact_no),        // {{3}} Customer Contact\n  NA(body.work_profile),      // {{4}} Work Profile\n  NA(body.income),            // {{5}} Monthly Income\n  NA(body.requirement),       // {{6}} Requirement\n  NA(money(body.loan_amount)),// {{7}} Amount\n  NA(body.reference_by),      // {{8}} Reference By\n  NA(body.status)             // {{9}} Current Lead Status\n];\n\n  return { json: { ...item.json, body, sheet_row: sheetRow, notify: { wa_params } } };\n});"
+      },
+      "id": "38c6cb44-6c15-48bf-aebb-9308fc1cecab",
+      "name": "Normalize Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "d1000001-0000-4000-8000-000000000002-c",
+              "leftValue": "={{ $json.is_webhook_test === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d1000001-0000-4000-8000-000000000001",
+      "name": "Is Webhook Test?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        448,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, test: true, dry_run: true, message: 'Webhook connection test received. No action taken.' } }];"
+      },
+      "id": "d1000001-0000-4000-8000-000000000003",
+      "name": "Webhook Test Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item whose keys are the Google-Sheet column headers (built by Django, validated in Normalize Payload).\n// Headers that do not exist on the target tab are ignored (handlingExtraData=ignoreIt), so an admin-added\n// field can never break the sync.\nreturn [{ json: $('Normalize Payload').first().json.sheet_row }];"
+      },
+      "id": "b5bd32bf-2c47-4534-9bd6-1d3da77f7721",
+      "name": "Prepare Sheet Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1pUpHKcU3aQY_XGcDTJpIxMr8I-yhdO0zUvpx4Y_ufUM",
+          "mode": "list",
+          "cachedResultName": "Growwex CRM - Master Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pUpHKcU3aQY_XGcDTJpIxMr8I-yhdO0zUvpx4Y_ufUM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Normalize Payload').first().json.body.sheet_tab }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Lead ID"
+          ],
+          "schema": [
+            {
+              "id": "Lead ID",
+              "displayName": "Lead ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date (DD/MM/YYYY)",
+              "displayName": "Date (DD/MM/YYYY)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Full Name",
+              "displayName": "Full Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Contact No.",
+              "displayName": "Contact No.",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Work Profile",
+              "displayName": "Work Profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Income",
+              "displayName": "Income",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Requirement",
+              "displayName": "Requirement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Amount",
+              "displayName": "Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Calling On The Behalf Of",
+              "displayName": "Calling On The Behalf Of",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reference by",
+              "displayName": "Reference by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Assigned To",
+              "displayName": "Assigned To",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "2830bf7d-a74d-4c4e-9599-601c34bde5d0",
+      "name": "Append or update row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        464
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uEx8FUTEDyvoEw6a",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "b2000001-0000-4000-8000-000000000002-c",
+              "leftValue": "={{ $('Normalize Payload').first().json.body.previous_sheet_tab }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6aa9411d-1313-468e-aa5f-609b3b7e8874",
+      "name": "Moved Tabs?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 8
+      },
+      "id": "9a4455e7-2e94-45b9-a5e1-b2854bc71bba",
+      "name": "Wait Before Old Row Removal",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        400
+      ],
+      "webhookId": "f455e741-14df-4c9a-be93-0e85b19a08b2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbxgfY8WRcrmChvdgAVh_o9q6bekpf8jsEeoEH5CSqjZQJN6bweUbbgZeggBK6E0hQ82/exec",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ secret: 'nrEM8ZNZeI1--PTTo_F-4b7bP6vptZbr7xYCracOybhPmLU2', action: 'purge', lead_reference_id: $('Normalize Payload').first().json.body.lead_reference_id, sheet_tab: $('Normalize Payload').first().json.body.previous_sheet_tab, keep_tab: $('Normalize Payload').first().json.body.sheet_tab }) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "2eff6a4b-5cb8-4a6c-a5b9-63d0e15dc009",
+      "name": "Remove Row From Old Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "b2000001-0000-4000-8000-000000000004-c",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3d3fc820-6a72-48db-9fe3-41e9523bcfc2",
+      "name": "Old Row Removed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbxgfY8WRcrmChvdgAVh_o9q6bekpf8jsEeoEH5CSqjZQJN6bweUbbgZeggBK6E0hQ82/exec",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ secret: 'nrEM8ZNZeI1--PTTo_F-4b7bP6vptZbr7xYCracOybhPmLU2', lead_reference_id: $('Normalize Payload').first().json.body.lead_reference_id, status: $('Normalize Payload').first().json.body.status, sheet_tab: $('Normalize Payload').first().json.body.sheet_tab }) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "3ba6d21f-9ccb-48ee-97de-a43f1a6711b9",
+      "name": "Colour Row (Apps Script)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        464
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1000001-0000-4000-8000-000000000003-c",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "40cf0adf-eb14-4afb-9d91-fa752e5c2e35",
+      "name": "Colour Applied?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Duplicate prevention: the 'new lead' WhatsApp/Gmail is sent once per Lead ID, even if Django re-delivers the\n// event (retry after a timeout, re-sync). Memory lives in n8n workflow static data (production executions).\nconst n = $('Normalize Payload').first().json.body;\nconst st = $getWorkflowStaticData('global');\nst.notified = st.notified || {};\nconst seen = !!st.notified[n.lead_reference_id];\nreturn [{ json: { notify: !seen, duplicate_suppressed: n.is_new_lead === true && seen } }];"
+      },
+      "id": "b1798923-d99a-42ff-816c-bb85b23798ba",
+      "name": "Notification Dedupe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1000001-0000-4000-8000-000000000005-c",
+              "leftValue": "={{ $('Normalize Payload').first().json.body.is_new_lead === true && $('Notification Dedupe').first().json.notify === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dead8d73-e4ac-4531-87e7-0817eac1416c",
+      "name": "Is New Lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1327218437148671",
+        "recipientPhoneNumber": "+919928772111",
+        "textBody": "=*New Lead - Kota Money CRM*\n\n*Date:* {{ $('Webhook1').item.json.body.date }}\n*Customer Name:* {{ $('Webhook1').item.json.body.name }}\n*Customer Contact:* {{ $('Webhook1').item.json.body.contact_no }}\n*Work Profile:* {{ $('Webhook1').item.json.body.work_profile }}\n*Income:* {{ $('Webhook1').item.json.body.income }}\n*Category:* {{ $('Webhook1').item.json.body.requirement_category || 'NA' }}\n*Requirement:* {{ $('Webhook1').item.json.body.requirement }}\n*Amount:* {{ $('Webhook1').item.json.body.amount || $('Webhook1').item.json.body.loan_amount }}\n*Calling On The Behalf Of:* {{ $('Webhook1').item.json.body.calling_on_behalf_of || $('Webhook1').item.json.body.bank_calling || 'NA' }}\n*Reference By:* {{ $('Webhook1').item.json.body.reference_by }}\n*Current Lead Status:* {{ $('Webhook1').item.json.body.status }}\n\n*Please review this new lead and take the required action.*\n",
+        "additionalFields": {}
+      },
+      "id": "b61bbc82-28b2-4f69-bfb6-9afd9f390217",
+      "name": "Send WhatsApp (Jiju)",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        368
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "f57da346-529a-4f8d-916e-49e05699b465",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "DtCmrykJ7E0i98Lm",
+          "name": "WhatsApp account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "prakhargautam336@gmail.com",
+        "subject": "=🚨 New Lead Received | Name: {{ $('Normalize Payload').first().json.body.name }} | {{ $('Normalize Payload').first().json.body.requirement }} | Amount: ₹{{ $('Normalize Payload').first().json.body.amount }}",
+        "message": "=<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:0 auto;color:#222;background:#ffffff;\">\n\n  <!-- HEADER -->\n  <div style=\"background:#1f2937;padding:22px;border-radius:12px 12px 0 0;color:white;\">\n    <div style=\"font-size:24px;font-weight:bold;\">\n      🚨 New Lead Received\n    </div>\n    <div style=\"font-size:13px;margin-top:6px;color:#d1d5db;\">\n      Kota Money • Lead Management\n    </div>\n  </div>\n\n  <!-- MAIN CONTENT -->\n  <div style=\"border:1px solid #e5e7eb;border-top:none;padding:22px;border-radius:0 0 12px 12px;\">\n\n    <p style=\"font-size:15px;margin-top:0;\">\n      Hello,\n    </p>\n\n    <p style=\"font-size:15px;line-height:1.6;\">\n      A new lead has been received through the Kota Money lead form.\n    </p>\n\n    <!-- CUSTOMER INFORMATION -->\n    <div style=\"margin-top:25px;margin-bottom:10px;font-size:17px;font-weight:bold;border-bottom:2px solid #1f2937;padding-bottom:8px;\">\n      👤 Customer Information\n    </div>\n\n    <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;width:42%;border-bottom:1px solid #eeeeee;\">\n          Customer Name\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.name).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Contact Number\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.contact_no).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Work Profile\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.work_profile).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Income\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          ₹{{ String($('Normalize Payload').first().json.body.income).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n    </table>\n\n    <!-- LOAN REQUIREMENT -->\n    <div style=\"margin-top:25px;margin-bottom:10px;font-size:17px;font-weight:bold;border-bottom:2px solid #1f2937;padding-bottom:8px;\">\n      💰 Requirement Details\n    </div>\n\n    <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;width:42%;border-bottom:1px solid #eeeeee;\">\n          Requirement\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.requirement).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Category\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.requirement_category || 'NA').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Details\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.details || 'NA').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Amount\n        </td>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          ₹{{ String($('Normalize Payload').first().json.body.amount).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Calling On The Behalf Of\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.calling_on_behalf_of).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n    </table>\n\n    <!-- LEAD INFORMATION -->\n    <div style=\"margin-top:25px;margin-bottom:10px;font-size:17px;font-weight:bold;border-bottom:2px solid #1f2937;padding-bottom:8px;\">\n      📌 Lead Information\n    </div>\n\n    <table style=\"width:100%;border-collapse:collapse;font-size:14px;\">\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;width:42%;border-bottom:1px solid #eeeeee;\">\n          Lead ID\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.lead_reference_id).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Date\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.date).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Current Status\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.status).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Assigned To\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.assigned_to).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n      <tr>\n        <td style=\"padding:11px 8px;font-weight:bold;border-bottom:1px solid #eeeeee;\">\n          Reference By\n        </td>\n        <td style=\"padding:11px 8px;border-bottom:1px solid #eeeeee;\">\n          {{ String($('Normalize Payload').first().json.body.reference_by).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n        </td>\n      </tr>\n\n    </table>\n\n    <!-- ACTION REQUIRED -->\n    <div style=\"margin-top:25px;background:#f3f4f6;padding:16px;border-radius:8px;\">\n\n      <div style=\"font-size:15px;font-weight:bold;\">\n        ⚡ Action Required\n      </div>\n\n      <div style=\"font-size:14px;line-height:1.6;margin-top:7px;\">\n        Please review the lead and contact the customer accordingly.\n      </div>\n\n    </div>\n\n    <!-- FOOTER -->\n    <div style=\"margin-top:25px;font-size:14px;line-height:1.6;\">\n      Regards,<br>\n      <strong>Kota Money Team</strong>\n    </div>\n\n  </div>\n\n</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1b8bdb95-1b23-47b7-a082-ec4ad94623de",
+      "name": "Send a message1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4032,
+        368
+      ],
+      "webhookId": "13aacceb-8bf9-49d9-b0f0-0ab6dc7b7515",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yza4fVXfTE34Gwq7",
+          "name": "Gmail account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// WhatsApp failed after 3 tries. Sheet + colour are already done; log it and carry on to Gmail.\nconst e = $input.first().json;\nconst msg = (e.error && (e.error.message || e.error.description)) || e.message || JSON.stringify(e.error || e);\nconst lead = $('Normalize Payload').first().json.body.lead_reference_id;\nconsole.error('[KOTA MONEY] WhatsApp notification FAILED for ' + lead + ': ' + msg);\nreturn [{ json: { whatsapp_failed: true, whatsapp_error: String(msg).slice(0, 500), lead_id: lead } }];"
+      },
+      "id": "56bc514a-3416-45a2-89e1-f1808b516e50",
+      "name": "WhatsApp FAILED (logged)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const n = $('Normalize Payload').first().json.body;\nconst dd = $('Notification Dedupe').first().json;\nconst isNew = n.is_new_lead === true && dd.notify === true;\nconst res = { ok: true, lead_id: n.lead_reference_id, sheet_tab: n.sheet_tab, sheet_synced: true, row_coloured: true, new_lead_notification: isNew };\nif (n.previous_sheet_tab) res.moved_from = n.previous_sheet_tab;\nif (dd.duplicate_suppressed) res.duplicate_notification_suppressed = true;\nif (isNew) {\n  let waFailed = false, waErr = '';\n  try {\n    const f = $('WhatsApp FAILED (logged)').first();\n    if (f && f.json && f.json.whatsapp_failed) { waFailed = true; waErr = f.json.whatsapp_error; }\n  } catch (e) { /* node not executed => WhatsApp succeeded */ }\n  const g = $input.first().json || {};\n  const gmailFailed = !!g.error;\n  res.whatsapp_sent = !waFailed;\n  res.gmail_sent = !gmailFailed;\n  if (waFailed) res.whatsapp_error = waErr;\n  if (gmailFailed) res.gmail_error = String((g.error && g.error.message) || g.error).slice(0, 500);\n  // Remember the notification only if at least one channel really went out; keep the memory bounded.\n  if (res.whatsapp_sent || res.gmail_sent) {\n    const st = $getWorkflowStaticData('global');\n    st.notified = st.notified || {};\n    st.notified[n.lead_reference_id] = Date.now();\n    const ids = Object.keys(st.notified);\n    if (ids.length > 3000) ids.sort((a, b) => st.notified[a] - st.notified[b]).slice(0, ids.length - 2000).forEach((k) => delete st.notified[k]);\n  }\n}\nreturn [{ json: res }];"
+      },
+      "id": "c9bde271-1859-4de8-8e30-89daa67ec645",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4256,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "id": "3ba6d21f-9ccb-48ee-97de-a43f1a6711c1",
+      "name": "Wait Before Colour Retry",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2464,
+        608
+      ],
+      "webhookId": "b3e3ec04-34d7-4a00-9ee2-310c5c2d761e"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbxgfY8WRcrmChvdgAVh_o9q6bekpf8jsEeoEH5CSqjZQJN6bweUbbgZeggBK6E0hQ82/exec",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ secret: 'nrEM8ZNZeI1--PTTo_F-4b7bP6vptZbr7xYCracOybhPmLU2', lead_reference_id: $('Normalize Payload').first().json.body.lead_reference_id, status: $('Normalize Payload').first().json.body.status, sheet_tab: $('Normalize Payload').first().json.body.sheet_tab }) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "3ba6d21f-9ccb-48ee-97de-a43f1a6711c0",
+      "name": "Colour Row (Retry)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2688,
+        576
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a1000001-0000-4000-8000-000000000013-c",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "40cf0adf-eb14-4afb-9d91-fa752e5c2e36",
+      "name": "Colour Applied (Retry)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Row colour failed for ' + $('Normalize Payload').first().json.body.lead_reference_id + ': ' + ($json.error || 'unknown error') }}"
+      },
+      "id": "b770c90e-1b19-4513-83eb-94506837bf7a",
+      "name": "Colour Failed (workflow error)",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        3136,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Row could not be removed from the previous tab (' + $('Normalize Payload').first().json.body.previous_sheet_tab + ') for ' + $('Normalize Payload').first().json.body.lead_reference_id + ': ' + ($json.error ? (($json.error.message) || JSON.stringify($json.error)) : 'unknown error') + ' - Django will retry; the new-tab row is idempotent.' }}"
+      },
+      "id": "17ca26ab-8633-428e-8b24-cd82e009db78",
+      "name": "Old Row Removal Failed (workflow error)",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        208
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Normalize Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Payload": {
+      "main": [
+        [
+          {
+            "node": "Is Webhook Test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Webhook Test?": {
+      "main": [
+        [
+          {
+            "node": "Webhook Test Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Sheet Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Sheet Row": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Moved Tabs?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moved Tabs?": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Old Row Removal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Colour Row (Apps Script)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Old Row Removal": {
+      "main": [
+        [
+          {
+            "node": "Remove Row From Old Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Row From Old Tab": {
+      "main": [
+        [
+          {
+            "node": "Old Row Removed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Old Row Removal Failed (workflow error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Old Row Removed?": {
+      "main": [
+        [
+          {
+            "node": "Colour Row (Apps Script)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Old Row Removal Failed (workflow error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Colour Row (Apps Script)": {
+      "main": [
+        [
+          {
+            "node": "Colour Applied?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Colour Applied?": {
+      "main": [
+        [
+          {
+            "node": "Notification Dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Before Colour Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notification Dedupe": {
+      "main": [
+        [
+          {
+            "node": "Is New Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is New Lead?": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp (Jiju)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp (Jiju)": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WhatsApp FAILED (logged)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp FAILED (logged)": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Colour Retry": {
+      "main": [
+        [
+          {
+            "node": "Colour Row (Retry)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Colour Row (Retry)": {
+      "main": [
+        [
+          {
+            "node": "Colour Applied (Retry)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Colour Applied (Retry)?": {
+      "main": [
+        [
+          {
+            "node": "Notification Dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Colour Failed (workflow error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3f815284-705e-4850-be20-1b896439a833",
+  "meta": {
+    "instanceId": "5824125f67e7cf917746831c33574fb279ed0ec14db9ef5a51079e9c487f0b32"
+  },
+  "nodeGroups": [],
+  "id": "pIDNYzdCkmBou51u",
+  "tags": []
+}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{% if role %}{{ role.name }}{% else %}New role{% endif %} · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<style>
+  .perm-module { margin-bottom:14px; }
+  .perm-module > header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; border-bottom:1px solid var(--border, #e5e7eb); }
+  .perm-list { padding:6px 16px 12px; display:grid; gap:2px; }
+  .perm-row { display:flex; gap:10px; align-items:flex-start; padding:7px 0; }
+  .perm-row input { margin-top:3px; }
+  .perm-row.is-locked { opacity:.55; }
+  .perm-tag { font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--border, #d1d5db); margin-left:6px; white-space:nowrap; }
+  .perm-tag.critical { border-color:#d97706; color:#b45309; }
+  .perm-help { font-size:12.5px; color:var(--text-muted, #6b7280); }
+</style>
+<div class="page-header">
+  <h1>{% if role %}{% if readonly %}Role: {{ role.name }}{% else %}Edit role{% endif %}{% else %}Create custom role{% endif %}</h1>
+  <p>{% if readonly and role %}{% if role.admin_level %}This role is protected: it holds every permission and can't be changed.{% else %}You can look at this role but not change it.{% endif %}{% else %}Pick what this role may do. You review everything before it is saved.{% endif %}</p>
+</div>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <input type="hidden" name="step" value="review">
+  <div class="panel" style="max-width:760px; margin-bottom:14px;"><div style="padding:22px;">
+    <div class="field-group">
+      <label for="roleName">Role name</label>
+      <input id="roleName" name="name" maxlength="80" value="{{ name }}" {% if readonly or is_system %}readonly{% endif %} class="input" style="width:100%;">
+    </div>
+    <div class="field-group">
+      <label for="roleDesc">Description</label>
+      <input id="roleDesc" name="description" maxlength="300" value="{{ description }}" {% if readonly %}readonly{% endif %} class="input" style="width:100%;">
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" name="is_active" value="on" {% if is_active %}checked{% endif %} {% if readonly %}disabled{% endif %}> Active (inactive roles give no access)</label>
+  </div></div>
+
+  {% for g in groups %}
+  <div class="panel perm-module" data-module="{{ g.key }}" style="max-width:760px;">
+    <header>
+      <b>{{ g.label }}</b>
+      {% if not readonly %}<span style="font-size:12.5px;"><button type="button" class="link js-all" style="background:none;border:none;cursor:pointer;font:inherit;">Select all</button> &middot; <button type="button" class="link js-none" style="background:none;border:none;cursor:pointer;font:inherit;">Clear all</button></span>{% endif %}
+    </header>
+    <div class="perm-list">
+      {% for p in g.perms %}
+      <label class="perm-row {% if not readonly and not p.holdable %}is-locked{% endif %}">
+        <input type="checkbox" name="perm" value="{{ p.code }}" {% if p.checked %}checked{% endif %} {% if readonly or not p.holdable %}disabled{% endif %}>
+        <span><b>{{ p.label }}</b><span class="perm-tag">{{ p.action_label }}</span>{% if p.critical %}<span class="perm-tag critical">sensitive</span>{% endif %}
+          <span class="perm-help" style="display:block;">{{ p.help }}{% if not readonly and not p.holdable %} You don't hold this permission, so you can't grant it.{% endif %}</span></span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <div style="max-width:760px; display:flex; gap:12px; align-items:center;">
+    {% if not readonly %}<button type="submit" class="btn-primary btn-inline">Review &amp; save</button>{% endif %}
+    <a class="link" href="{% if next %}{{ next }}{% else %}{% url 'role_list' %}{% endif %}">{% if readonly %}Back{% else %}Cancel{% endif %}</a>
+  </div>
+</form>
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll(".perm-module").forEach(function (m) {
+  function set(v) { m.querySelectorAll('input[name="perm"]:not(:disabled)').forEach(function (c) { c.checked = v; }); }
+  var a = m.querySelector(".js-all"), n = m.querySelector(".js-none");
+  if (a) a.addEventListener("click", function () { set(true); });
+  if (n) n.addEventListener("click", function () { set(false); });
+});
+</script>
+{% endblock %}

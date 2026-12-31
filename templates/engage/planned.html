@@ -1,0 +1,7 @@
+{% extends "engage/base_engage.html" %}
+{% block page_actions %}
+{% if active_module.perm == "engage_manage" %}{% include "engage/partials/status_badge.html" with tone="info" text="Admin only" %}{% endif %}
+{% endblock %}
+{% block content %}
+{% include "engage/partials/empty_state.html" with icon_name=active_module.icon title=active_module.label|add:" is planned" text="This area is not available yet and nothing here works. It will be released in a later phase of Growwex Engage AI." action_url=overview_url action_label="Back to Overview" %}
+{% endblock %}

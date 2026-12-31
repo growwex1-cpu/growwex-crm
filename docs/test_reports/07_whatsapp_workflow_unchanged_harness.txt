@@ -1,0 +1,16 @@
+get_verification_valid                               {"event_type":"verification","route":"Respond Challenge (200)","valid":true,"statuses":[],"messages":[]}
+get_verification_wrong_token                         {"event_type":"verification","route":"Respond Forbidden (403)","valid":false,"statuses":[],"messages":[]}
+incoming_message                                     {"event_type":"incoming_message","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":[],"messages":["wamid.IN1:Namaste"]}
+status_sent                                          {"event_type":"status","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":["sent:wamid.OUT1"],"messages":[]}
+status_delivered                                     {"event_type":"status","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":["delivered:wamid.OUT1"],"messages":[]}
+status_read                                          {"event_type":"status","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":["read:wamid.OUT1"],"messages":[]}
+status_failed                                        {"event_type":"status","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":["failed:wamid.OUT2"],"messages":[]}
+mixed_messages_and_statuses_as_wired                 {"event_type":"status","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":["delivered:wamid.MIX_S"],"messages":["wamid.MIX_M:Reply"]}
+mixed_if_both_branches_were_wired                    {"statuses":["delivered:wamid.MIX_S"],"messages":["wamid.MIX_M:Reply"]}
+two_entries_one_status_one_message_as_wired          {"event_type":"status","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":["read:wamid.E1"],"messages":["wamid.E2:Hi"]}
+forwarded_by_growwex_same_as_direct                  {"event_type":"status","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":["delivered:wamid.OUT1"],"messages":[]}
+duplicate_delivery_processed_twice                   [1,1]
+other_payload_field                                  {"event_type":"whatsapp_other","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":[],"messages":[]}
+unknown_payload                                      {"event_type":"unknown","route":"Extract Statuses + Process Incoming Message","valid":false,"statuses":[],"messages":[]}
+_meta                                                {"webhooks":[{"name":"Meta Webhook (GET + POST)","path":"whatsapp-webhook","methods":"GET+POST","auth":"none","feeds_classify":true},{"name":"Growwex Gateway Webhook (POST)","path":"whatsapp-gateway","methods":"POST","auth":"headerAuth","feeds_classify":true}],"ok_wired_to":["Extract Statuses","Process Incoming Message"],"both_branches_wired":true,"has_statuses_if_node":false,"verify_token_found_in_code":true,"verify_token_length":23}
+_failed_error_fields                                 131047

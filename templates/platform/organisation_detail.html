@@ -1,0 +1,25 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}{{ org.name }}{% endblock %}
+{% block pf_content %}
+{% if onboarding %}<div class="pf-msg success"><b>Save these now — they are shown only once.</b><br>
+ Admin sign-in: <code>{{ onboarding.username }}</code> / temporary password <code>{{ onboarding.password }}</code>{% if onboarding.emailed %} (also e-mailed){% endif %}
+ {% if onboarding.api_key %}<br>Leads / n8n API key (header <code>X-N8N-API-KEY</code>): <code>{{ onboarding.api_key }}</code>{% endif %}</div>{% endif %}
+<div class="pf-head"><div class="pf-id">{% if org.logo %}<img class="pf-logo lg" src="{% url 'platform:org_logo' org.pk %}" alt="">{% endif %}<div><h1>{{ org.name }}</h1><span class="pf-badge {{ org.status }}">{{ org.get_status_display }}</span> <code>{{ org.org_code }}</code> <span class="mut">Lead ID prefix {{ org.lead_prefix }}</span></div></div>
+ <div class="pf-actions"><a class="pf-btn ghost" href="{% url 'platform:organisation_edit' org.pk %}">Edit</a>
+  {% if org.status != 'archived' %}<form method="post" action="{% url 'platform:workspace_open' org.pk %}" data-confirm="Open {{ org.name }}'s workspace in support mode? This is recorded in the platform audit log.">{% csrf_token %}<button class="pf-btn">Open workspace</button></form>{% endif %}</div></div>
+<div class="pf-cards"><div class="pf-card"><b>{{ n_active }}</b><span>Active users ({{ n_users }} total)</span></div><div class="pf-card"><b>{{ n_admins }}</b><span>Organisation admins</span></div><div class="pf-card"><b>{{ n_leads }}</b><span>Leads</span></div><div class="pf-card"><b>{{ n_contacts }}</b><span>Contacts</span></div></div>
+<div class="pf-grid">
+ <section class="pf-panel"><h2>Details</h2><dl><dt>Contact</dt><dd>{{ org.contact_person|default:"-" }}</dd><dt>E-mail</dt><dd>{{ org.email|default:"-" }}</dd><dt>Phone</dt><dd>{{ org.phone|default:"-" }}</dd><dt>Address</dt><dd>{{ org.address|default:"-" }}</dd><dt>Industry</dt><dd>{{ org.industry|default:"-" }}</dd><dt>Registered</dt><dd>{{ org.created_at|date:"d M Y" }}</dd>{% if org.suspended_reason %}<dt>Suspension reason</dt><dd>{{ org.suspended_reason }}</dd>{% endif %}</dl></section>
+ <section class="pf-panel"><h2>Package &amp; subscription</h2>
+  {% if sub %}<p><b>{{ sub.package.name }}</b> <span class="pf-badge {{ sub.status }}">{{ sub.get_status_display }}</span></p><p class="mut">Products: {{ sub.package.products|join:", " }}<br>{{ sub.start_date|date:"d M Y" }} → {% if sub.expiry_date %}{{ sub.expiry_date|date:"d M Y" }}{% else %}no expiry{% endif %}<br>User limit {{ sub.user_limit }} ({{ n_active }} in use)</p>
+  {% else %}<p class="pf-empty">No live subscription. Users cannot be added until a package is assigned.</p>{% endif %}
+  <a class="pf-btn" href="{% url 'platform:organisation_subscription' org.pk %}">{% if sub %}Change package{% else %}Assign package{% endif %}</a>
+  {% if history %}<h3>History</h3><ul class="pf-list">{% for h in history %}<li>{{ h.package.name }} · {{ h.get_status_display }} · {{ h.start_date|date:"d M Y" }}</li>{% endfor %}</ul>{% endif %}</section>
+ <section class="pf-panel"><h2>Users</h2><p>{{ n_active }} active · {{ n_admins }} admin(s)</p><a class="pf-btn" href="{% url 'platform:organisation_users' org.pk %}">Manage organisation users</a></section>
+ <section class="pf-panel"><h2>Status</h2>
+  {% if org.status == 'active' %}<form method="post" action="{% url 'platform:organisation_status' org.pk 'suspend' %}" data-confirm="Suspend {{ org.name }}? Its users lose access until you activate it again.">{% csrf_token %}<input class="pf-input" name="reason" placeholder="Reason (optional)" maxlength="240"><button class="pf-btn warn">Suspend</button></form>
+  {% else %}<form method="post" action="{% url 'platform:organisation_status' org.pk 'activate' %}">{% csrf_token %}<button class="pf-btn">Activate</button></form>{% endif %}
+  {% if org.status != 'archived' %}<form method="post" action="{% url 'platform:organisation_status' org.pk 'archive' %}" data-confirm="Archive {{ org.name }}? Nothing is deleted; users lose access and you can restore it by activating it.">{% csrf_token %}<button class="pf-btn danger">Archive</button></form>{% endif %}</section>
+</div>
+<h2>Recent activity</h2>{% if activity %}<div class="pf-scroll"><table class="pf-table"><tbody>{% for r in activity %}<tr><td>{{ r.at|date:"d M Y H:i" }}</td><td>{{ r.actor|default:"system" }}</td><td>{{ r.action }}</td><td>{{ r.detail }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="pf-empty">No activity yet.</p>{% endif %}
+{% endblock %}

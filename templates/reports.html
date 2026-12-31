@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Reports · {{ BRAND.product }}{% endblock %}
+{% block extra_head %}{% include "bi/_head.html" %}{% endblock %}
+{% block content %}
+<div class="page-header bi-header">
+  <div>
+    <h1>Reports</h1>
+    <p>Business performance from your live CRM records · {{ report.period.label }}</p>
+  </div>
+  <div class="bi-live" role="status"><span class="bi-dot" aria-hidden="true"></span><span>Updated <b id="biUpdated">{{ report.generated_at }}</b></span></div>
+</div>
+
+{% include "bi/_filters.html" %}
+{% include "bi/_export.html" %}
+{% include "bi/_kpis.html" %}
+
+<div class="bi-grid">
+  {% include "bi/_card.html" with title="Lead status distribution" chart="status" size="span-4" note="Share of leads created in the period" %}
+  {% include "bi/_card.html" with title="Lead creation trend" chart="trend" size="span-8" note="Leads created per "|add:report.period.grain %}
+  {% include "bi/_card.html" with title="Conversion funnel" chart="funnel" size="span-5" note="Milestones reached, % of leads created" %}
+  {% include "bi/_card.html" with title="Approved vs rejected" chart="decision" size="span-3" note="Leads decided so far" %}
+  {% include "bi/_card.html" with title="Status transitions" chart="transitions" size="span-4" tall="tall" note="Most frequent status changes in the period" %}
+  {% include "bi/_card.html" with title="Follow-up performance" chart="followups" size="span-5" note="Pending now and completed in the period" %}
+  {% include "bi/_card.html" with title="Follow-up completion trend" chart="completion" size="span-7" note="Follow-ups marked done per period" %}
+  {% include "bi/_card.html" with title="Staff performance" chart="staff" size="span-12" tall="tall" note="Leads by assigned owner" %}
+  {% include "bi/_card.html" with title="Contacts by status" chart="contacts" size="span-5" note="Contacts created in the period" %}
+  {% include "bi/_card.html" with title="Contacts and conversion" chart="contactTrend" size="span-7" note="Contacts added vs contacts converted to leads" %}
+</div>
+
+<section class="bi-card span-12 bi-table-card" aria-labelledby="t-status-table">
+  <header><h2 id="t-status-table">Lead status table</h2><p>Same figures as the charts, as text · {{ report.status.total }} leads</p></header>
+  <div class="table-scroll"><table class="data-table">
+    <thead><tr><th>Status</th><th>Leads</th><th>Share</th></tr></thead>
+    <tbody id="biStatusRows">{% for r in report.status.rows %}<tr><td>{{ r.label }}</td><td>{{ r.value }}</td><td>{% if r.percent != None %}{{ r.percent }}%{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<div id="bi-config" data-url="{{ data_url }}" data-refresh="60" hidden></div>
+{{ report|json_script:"bi-data" }}
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'vendor/chartjs/chart.umd.js' %}"></script>
+<script src="{% static 'js/bi.js' %}"></script>
+{% endblock %}

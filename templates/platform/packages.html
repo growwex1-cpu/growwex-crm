@@ -1,0 +1,8 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Packages & Plans{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Packages &amp; Plans</h1><a class="pf-btn" href="{% url 'platform:package_create' %}">+ New package</a></div>
+{% if page %}<div class="pf-scroll"><table class="pf-table cards"><thead><tr><th>Package</th><th>Code</th><th>Includes</th><th>Default users</th><th>Organisations</th><th>Status</th><th></th></tr></thead><tbody>
+{% for p in page %}<tr><td data-label="Package"><b>{{ p.name }}</b><div class="mut">{{ p.description }}</div></td><td data-label="Code"><code>{{ p.code }}</code></td><td data-label="Includes">{{ p.products|join:", "|upper }}</td><td data-label="Default users">{{ p.default_user_limit }}</td><td data-label="Organisations">{{ p.n_orgs }}</td><td data-label="Status">{% if p.is_active %}Active{% else %}Retired{% endif %}</td><td data-label=""><a class="pf-btn sm ghost" href="{% url 'platform:package_edit' p.pk %}">Edit</a></td></tr>{% endfor %}
+</tbody></table></div>{% include "platform/_pager.html" %}{% else %}<p class="pf-empty">No packages defined.</p>{% endif %}
+{% endblock %}

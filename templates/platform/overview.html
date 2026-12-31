@@ -1,0 +1,21 @@
+{% extends "platform/base.html" %}
+{% block pf_title %}Overview{% endblock %}
+{% block pf_content %}
+<div class="pf-head"><h1>Platform overview</h1><a class="pf-btn" href="{% url 'platform:organisation_create' %}">+ New organisation</a></div>
+<div class="pf-cards">
+  <a class="pf-card" href="{% url 'platform:organisations' %}"><b>{{ total_orgs }}</b><span>Organisations</span></a>
+  <a class="pf-card" href="{% url 'platform:organisations' %}?status=active"><b>{{ active_orgs }}</b><span>Active</span></a>
+  <a class="pf-card" href="{% url 'platform:organisations' %}?status=suspended"><b>{{ suspended_orgs }}</b><span>Suspended</span></a>
+  <a class="pf-card" href="{% url 'platform:organisations' %}?status=archived"><b>{{ archived_orgs }}</b><span>Archived</span></a>
+  <a class="pf-card" href="{% url 'platform:users' %}"><b>{{ total_users }}</b><span>Active users</span></a>
+</div>
+<h2>Subscriptions expiring within 14 days</h2>
+{% if expiring %}<div class="pf-scroll"><table class="pf-table"><thead><tr><th>Organisation</th><th>Package</th><th>Expires</th></tr></thead><tbody>
+{% for s in expiring %}<tr><td><a href="{% url 'platform:organisation_detail' s.organization_id %}">{{ s.organization.name }}</a></td><td>{{ s.package.name }}</td><td>{{ s.expiry_date|date:"d M Y" }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="pf-empty">No subscriptions are about to expire.</p>{% endif %}
+<h2>Recent platform activity</h2>
+{% if recent %}<div class="pf-scroll"><table class="pf-table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Organisation</th><th>Detail</th></tr></thead><tbody>
+{% for r in recent %}<tr><td>{{ r.at|date:"d M Y H:i" }}</td><td>{{ r.actor|default:"system" }}</td><td>{{ r.action }}</td><td>{{ r.organization|default:"-" }}</td><td>{{ r.detail }}</td></tr>{% endfor %}
+</tbody></table></div><p><a href="{% url 'platform:activity' %}">All activity →</a></p>
+{% else %}<p class="pf-empty">No platform activity recorded yet.</p>{% endif %}
+{% endblock %}

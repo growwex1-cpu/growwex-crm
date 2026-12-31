@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load ui smartcalls %}
+{% block title %}Follow-ups · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Follow-ups</h1><p>Scheduled follow-ups on your leads and contacts, and leads waiting on the customer.</p></div>
+
+<div class="stat-grid cols-3">
+  {% for sec in sections %}
+  <div class="stat-card"><div class="stat-label">{{ sec.label }}</div><div class="stat-value">{{ sec.lead_count|add:sec.contact_count }}</div><div class="stat-sub">{{ sec.lead_count }} lead{{ sec.lead_count|pluralize }} · {{ sec.contact_count }} contact{{ sec.contact_count|pluralize }}</div></div>
+  {% endfor %}
+</div>
+
+{% for sec in sections %}
+{% if sec.lead_count or sec.contact_count %}
+<div class="panel">
+  <div class="panel-header"><h2>{{ sec.label }}</h2></div>
+  {% if sec.lead_count %}
+  <div class="table-scroll"><table class="data-table">
+    <thead><tr><th>Type</th><th>Name</th><th>Phone</th><th>Due</th><th>Assigned to</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+    <tbody>
+      {% for l in sec.leads %}<tr>
+        <td><span class="badge info">Lead</span></td><td>{{ l.customer_name }} <span class="mono muted">{{ l.display_id }}</span></td>
+        <td><a class="link" href="tel:{{ l.contact_number }}">{{ l.contact_number }}</a> {% call_buttons "lead" l True %}</td>
+        <td class="nowrap">{{ l.next_followup_date|date:"d/m/Y" }}{% if l.next_followup_time %} {{ l.next_followup_time|time:"H:i" }}{% endif %}</td>
+        <td>{% if l.assigned_to %}{{ l.assigned_to|display_name }}{% else %}Unassigned{% endif %}</td><td><span class="badge warn">Pending</span></td>
+        <td>{{ l.followup_notes|truncatechars:60 }}</td><td class="nowrap"><a class="link" href="{% url 'lead_detail' l.pk %}">Open</a>{% if l.fu_can_complete %} <form method="post" action="{% url 'followup_complete' 'lead' l.pk %}" style="display:inline;" data-once>{% csrf_token %}<button class="btn-secondary btn-sm">Mark done</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% include "partials/pagination.html" with page=sec.leads_page querystring=sec.leads_qs page_param=sec.leads_param %}
+  {% endif %}
+  {% if sec.contact_count %}
+  <div class="table-scroll"><table class="data-table">
+    <thead><tr><th>Type</th><th>Name</th><th>Phone</th><th>Due</th><th>Assigned to</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+    <tbody>
+      {% for c in sec.contacts %}<tr>
+        <td><span class="badge">Contact</span></td><td>{{ c.name }}</td>
+        <td><a class="link" href="tel:{{ c.phone }}">{{ c.phone }}</a> {% call_buttons "contact" c True %}</td>
+        <td class="nowrap">{{ c.next_followup_date|date:"d/m/Y" }}{% if c.next_followup_time %} {{ c.next_followup_time|time:"H:i" }}{% endif %}</td>
+        <td>{% if c.current_assigned_to %}{{ c.current_assigned_to|display_name }}{% else %}Unassigned{% endif %}</td><td><span class="badge warn">Pending</span></td>
+        <td>{{ c.followup_notes|truncatechars:60 }}</td><td class="nowrap"><a class="link" href="{% url 'contact_detail' c.pk %}">Open</a>{% if c.fu_can_complete %} <form method="post" action="{% url 'followup_complete' 'contact' c.pk %}" style="display:inline;" data-once>{% csrf_token %}<button class="btn-secondary btn-sm">Mark done</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% include "partials/pagination.html" with page=sec.contacts_page querystring=sec.contacts_qs page_param=sec.contacts_param %}
+  {% endif %}
+</div>
+{% endif %}
+{% endfor %}
+
+<div class="panel">
+  <div class="panel-header"><h2>Waiting on documents / meeting</h2></div>
+  {% if leads %}
+  <div class="table-scroll"><table class="data-table">
+    <thead><tr><th>Lead ID</th><th>Customer</th><th>Contact</th><th>Requirement</th><th>Status</th><th>Assigned To</th><th>Updated</th></tr></thead>
+    <tbody>{% for lead in leads %}<tr>
+      <td class="mono"><a class="link" href="{% url 'lead_detail' lead.pk %}">{{ lead.display_id }}</a></td><td>{{ lead.customer_name }}</td>
+      <td><a href="tel:{{ lead.contact_number }}" class="link">{{ lead.contact_number }}</a> {% call_buttons "lead" lead True %}</td><td>{{ lead.requirement|default:"—" }}</td>
+      <td><span class="status-pill status-{{ lead.status }}">{{ lead.get_status_display }}</span></td>
+      <td>{% if lead.assigned_to %}{{ lead.assigned_to.get_full_name|default:lead.assigned_to.username }}{% else %}—{% endif %}</td>
+      <td>{{ lead.updated_at|date:"d/m/Y" }}</td></tr>{% endfor %}</tbody></table></div>
+  {% include "partials/pagination.html" with page=waiting_page querystring=waiting_qs page_param="wpage" %}
+  {% else %}<div class="empty-state"><h3>Nothing waiting</h3><p>Leads pending documents or a meeting appear here.</p></div>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block title %}Dashboard · {{ BRAND.product }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">{% endblock %}
+
+{% block content %}
+{% url 'all_leads' as all_leads_url %}{% url 'my_leads' as my_leads_url %}
+
+<header class="dash-hero">
+  <div class="dash-hero-text">
+    <p class="dash-date">{% icon 'calendar' 'icon-sm' %}{{ today|date:"l, d M Y" }}</p>
+    <h1>{{ greeting }}, {{ request.user.first_name|default:request.user.username }}</h1>
+    <p class="dash-sub">{% if is_admin_view %}Here is what is happening across your leads, follow-ups and team.{% else %}Your leads, follow-ups and activity. You only see the data you are allowed to.{% endif %}</p>
+  </div>
+  <div class="dash-hero-actions">
+    <nav class="segmented" aria-label="Reporting period">
+      {% for p in periods %}
+      <a href="?period={{ p.key }}" title="{{ p.label }}" {% if p.key == period.key %}class="is-active" aria-current="true"{% endif %}>{{ p.short }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</header>
+
+{# ------------------------------------------------------------------ KPI cards #}
+<section class="kpi-grid" aria-label="Key numbers">
+  {% for k in kpis %}
+  <a class="kpi tone-{{ k.tone }}" href="{% if k.url %}{% url k.url %}{% elif is_admin_view %}{{ all_leads_url }}{% else %}{{ my_leads_url }}{% endif %}{% if k.qs %}?{{ k.qs }}{% endif %}">
+    <span class="kpi-top">
+      <span class="kpi-icon">{% icon k.icon %}</span>
+      <span class="kpi-label">{{ k.label }}</span>
+    </span>
+    <span class="kpi-value">{{ k.value|intcomma_in }}</span>
+    <span class="kpi-meta">
+      {% if k.delta is not None %}
+        <span class="delta {% if k.delta >= 0 %}is-up{% else %}is-down{% endif %}">{% if k.delta >= 0 %}{% icon 'arrow-up-right' 'icon-sm' %}{% else %}{% icon 'arrow-down-right' 'icon-sm' %}{% endif %}{{ k.delta|floatformat:"-1" }}%</span>
+        <span class="kpi-sub">{{ k.delta_text }}</span>
+      {% else %}
+        <span class="kpi-sub">{{ k.sub }}</span>
+      {% endif %}
+    </span>
+    <span class="kpi-trend{% if k.sp.empty %} is-empty{% endif %}"{% if k.sp.note %} title="{{ k.sp.note }}"{% endif %}>
+      <svg class="kpi-spark" viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label="{{ k.sp.caption }}{% if not k.sp.empty %}: {{ k.sp.total }} in total{% endif %}">
+        {% if k.sp.area %}<polygon class="spark-area" points="{{ k.sp.area }}"/>{% endif %}
+        <polyline class="spark-line" points="{{ k.sp.points }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <span class="kpi-cap">{{ k.sp.caption }}</span>
+    </span>
+  </a>
+  {% endfor %}
+</section>
+
+<div class="dash-cols">
+
+  {# ============================================================== main column #}
+  <div class="dash-col dash-main">
+
+    {# ---------------------------------------------------------------- Pipeline #}
+    <section class="card dc-pipeline" aria-labelledby="h-pipeline">
+      <div class="card-head">
+        <div><h2 id="h-pipeline">Lead pipeline</h2><p>All leads by current status</p></div>
+        <a href="{% if is_admin_view %}{{ all_leads_url }}{% else %}{{ my_leads_url }}{% endif %}" class="link">View all</a>
+      </div>
+      {% if pipeline_total %}
+      <ul class="pipe">
+        {% for st in pipeline %}
+        <li><a class="pipe-row stage-{{ st.code }}{% if not st.count %} is-zero{% endif %}" href="{% if is_admin_view %}{{ all_leads_url }}{% else %}{{ my_leads_url }}{% endif %}?status={{ st.code }}">
+          <span class="pipe-label"><i class="dot"></i>{{ st.label }}</span>
+          <span class="pipe-bar" role="img" aria-label="{{ st.count }} leads, {{ st.pct|floatformat:'-1' }}% of all"><span style="width:{{ st.bar }}%"></span></span>
+          <span class="pipe-count">{{ st.count|intcomma_in }}</span>
+          <span class="pipe-pct">{{ st.pct|floatformat:"-1" }}%</span>
+          <span class="pipe-amt" title="Amount on these leads">{% if st.amount %}{{ st.amount|inr_short }}{% else %}—{% endif %}</span>
+        </a></li>
+        {% endfor %}
+      </ul>
+      <div class="pipeline-foot">
+        <div><span class="pf-label">Approval rate</span><strong>{{ approval_rate|floatformat:"-1" }}%</strong><span class="pf-hint">of all leads</span></div>
+        {% if has_loan_values %}
+        <div><span class="pf-label">Approved loan value</span><strong>{{ approved_value|inr_short }}</strong><span class="pf-hint">on approved leads</span></div>
+        <div><span class="pf-label">Open pipeline value</span><strong>{{ open_value|inr_short }}</strong><span class="pf-hint">on active leads</span></div>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="card-empty">{% icon 'funnel' 'icon-lg' %}<p>No leads yet. The pipeline fills in as leads are added.</p></div>
+      {% endif %}
+    </section>
+
+    {# ------------------------------------------------------------------ Trend #}
+    <section class="card dc-trend" aria-labelledby="h-trend">
+      <div class="card-head">
+        <div><h2 id="h-trend">New leads</h2><p>Leads created per {% if chart_data.trend.monthly %}month{% else %}day{% endif %}, compared with the previous {{ period.label|lower|cut:"last " }}</p></div>
+        <div class="trend-total"><strong>{{ new_in_period|intcomma_in }}</strong><span>in the {{ period.label|lower }}</span></div>
+      </div>
+      {% if new_in_period or chart_data.trend.previous_total %}
+      <div class="chart-box"><canvas id="trendChart" aria-label="New leads over time line chart" role="img"></canvas></div>
+      <details class="table-view"><summary>View as table</summary>
+        <div class="table-scroll"><table class="data-table"><thead><tr><th>{% if chart_data.trend.monthly %}Month{% else %}Day{% endif %}</th><th>Leads</th></tr></thead>
+          <tbody id="trendTableBody"></tbody></table></div></details>
+      {% else %}
+      <div class="card-empty">{% icon 'chart-line' 'icon-lg' %}<p>No leads in this or the previous period yet. New leads will appear here as they are added.</p></div>
+      {% endif %}
+    </section>
+
+    {# ----------------------------------------------------------- Recent leads #}
+    <section class="card flush dc-recent" aria-labelledby="h-recent">
+      <div class="card-head padded">
+        <div><h2 id="h-recent">Recent leads</h2><p>The latest {{ recent_leads|length }} you can access</p></div>
+        <a href="{% if is_admin_view %}{{ all_leads_url }}{% else %}{{ my_leads_url }}{% endif %}" class="link">View all</a>
+      </div>
+      {% if recent_leads %}
+      <div class="table-scroll">
+        <table class="data-table lead-cards">
+          <thead><tr><th>Lead</th><th>Source</th><th>Status</th><th>Amount</th><th>Assigned to</th><th>Next follow-up</th></tr></thead>
+          <tbody>
+            {% for lead in recent_leads %}
+            <tr>
+              <td class="c-name"><a class="person" href="{% url 'lead_detail' lead.pk %}"><span class="avatar avatar-sm tint">{{ lead.customer_name|slice:":1"|upper }}</span><span class="person-text"><b>{{ lead.customer_name }}</b><small class="mono">{{ lead.display_id }}</small></span></a></td>
+              <td>{{ lead.source|default:"—" }}</td>
+              <td class="c-status"><span class="status-pill status-{{ lead.status }}">{{ lead.get_status_display }}</span></td>
+              <td>{{ lead.loan_amount|inr }}</td>
+              <td>{% if lead.assigned_to %}{{ lead.assigned_to|display_name }}{% else %}—{% endif %}</td>
+              <td class="nowrap">{% if lead.next_followup_date and lead.followup_status == 'pending' %}{{ lead.next_followup_date|date:"d M Y" }}{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <span class="empty-icon">{% icon 'inbox' %}</span>
+        <h3>No leads yet</h3>
+        <p>{% if is_admin_view %}Use the + button to add your first lead, or import a sheet.{% else %}Leads assigned to you will show up here.{% endif %}</p>
+      </div>
+      {% endif %}
+    </section>
+
+    {# ----------------------------------------- Team performance / snapshot (staff) #}
+    {% if is_admin_view %}
+    <section class="card dc-team" aria-labelledby="h-team">
+      <div class="card-head"><div><h2 id="h-team">Team performance</h2><p>All-time leads per assignee, top 5 by approvals</p></div><a href="{% url 'performance' %}" class="link">Analytics</a></div>
+      {% if team %}
+      <p class="team-key"><span><i class="k-leads"></i>Leads assigned</span><span><i class="k-appr"></i>Approved</span></p>
+      <ul class="team">
+        {% for t in team %}
+        <li><span class="avatar avatar-sm">{{ t.name|slice:":1"|upper }}</span>
+          <div class="team-main"><div class="team-row"><b>{{ t.name }}</b><span>{{ t.approved }} approved<small> of {{ t.leads }} leads</small></span></div>
+            <div class="progress" role="img" aria-label="{{ t.approved }} approved of {{ t.leads }} leads"><span class="bar-leads" style="width:{{ t.bar }}%"><span class="bar-appr" style="width:{{ t.rate }}%"></span></span></div></div>
+          <span class="team-rate" title="Approval rate">{{ t.rate }}%</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}<div class="card-empty compact">{% icon 'users-round' 'icon-lg' %}<p>No leads are assigned to staff yet.</p></div>{% endif %}
+    </section>
+    {% else %}
+    <section class="card dc-team" aria-labelledby="h-snap">
+      <div class="card-head"><div><h2 id="h-snap">Snapshot</h2><p>Your other numbers</p></div></div>
+      <dl class="snapshot">{% for s in snapshot %}<div><dt>{{ s.label }}</dt><dd>{{ s.value|intcomma_in }}</dd></div>{% endfor %}</dl>
+    </section>
+    {% endif %}
+  </div>
+
+  {# ============================================================ side column #}
+  <div class="dash-col dash-side">
+
+    {# ------------------------------------------------------------- Follow-ups #}
+    <section class="card dc-followups" aria-labelledby="h-fu">
+      <div class="card-head"><div><h2 id="h-fu">Follow-ups</h2><p>Due, overdue and coming up</p></div><a href="{% url 'followups' %}" class="link">View all</a></div>
+      <div class="fu-summary">
+        <a href="{% url 'followups' %}"><strong>{{ fu_today }}</strong><span>Due today</span></a>
+        <a class="{% if fu_overdue %}is-warn{% endif %}" href="{% url 'followups' %}"><strong>{{ fu_overdue }}</strong><span>Overdue</span></a>
+      </div>
+      {% if due_followups %}
+      <h3 class="mini-h">Overdue and due today</h3>
+      <ul class="list">
+        {% for l in due_followups|slice:":5" %}
+        <li class="fu-row"><a href="{% if l.kind == 'contact' %}{% url 'contact_detail' l.pk %}{% else %}{% url 'lead_detail' l.pk %}{% endif %}">
+          <span class="li-main"><b>{{ l.name }}</b><small><span class="fu-tags"><span class="badge {% if l.kind == 'contact' %}ok{% else %}info{% endif %}">{% if l.kind == 'contact' %}Contact{% else %}Lead {{ l.ident }}{% endif %}</span><span class="badge">{{ l.status_label }}</span></span> {% if l.owner %}{{ l.owner|display_name }}{% else %}Unassigned{% endif %}</small></span>
+          <span class="li-side {% if l.date < today %}is-late{% endif %}">{{ l.date|date:"d M" }}{% if l.time %}<small>{{ l.time|time:"h:i A" }}</small>{% endif %}</span>
+        </a>{% if l.can_complete %}<form method="post" action="{% url 'followup_complete' l.kind l.pk %}" data-once>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn-secondary btn-sm">Mark done</button></form>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if upcoming_followups %}
+      <h3 class="mini-h">Next 7 days</h3>
+      <ul class="list">
+        {% for l in upcoming_followups|slice:":4" %}
+        <li class="fu-row"><a href="{% if l.kind == 'contact' %}{% url 'contact_detail' l.pk %}{% else %}{% url 'lead_detail' l.pk %}{% endif %}">
+          <span class="li-main"><b>{{ l.name }}</b><small><span class="fu-tags"><span class="badge {% if l.kind == 'contact' %}ok{% else %}info{% endif %}">{% if l.kind == 'contact' %}Contact{% else %}Lead {{ l.ident }}{% endif %}</span><span class="badge">{{ l.status_label }}</span></span> {% if l.owner %}{{ l.owner|display_name }}{% else %}Unassigned{% endif %}</small></span>
+          <span class="li-side">{{ l.date|date:"d M" }}{% if l.time %}<small>{{ l.time|time:"h:i A" }}</small>{% endif %}</span>
+        </a>{% if l.can_complete %}<form method="post" action="{% url 'followup_complete' l.kind l.pk %}" data-once>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn-secondary btn-sm">Mark done</button></form>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if not due_followups and not upcoming_followups %}
+      <div class="card-empty compact">{% icon 'circle-check' 'icon-lg' %}<p>Nothing due and nothing scheduled this week.</p></div>
+      {% endif %}
+    </section>
+
+    {# ------------------------------------------------------ Needs your attention #}
+    <section class="card dc-attention" aria-labelledby="h-insights">
+      <div class="card-head"><div><h2 id="h-insights">Needs your attention</h2><p>Worked out from your current data</p></div></div>
+      {% if attention %}
+      <ul class="insights">
+        {% for i in attention %}
+        <li class="tone-{{ i.tone }}"><span class="ins-icon">{% icon i.icon %}</span>
+          <div class="ins-text"><b>{{ i.title }}</b><p>{{ i.text }}</p></div>
+          <a class="btn-secondary btn-sm" href="{% if i.url %}{% url i.url %}{% else %}{% if is_admin_view %}{{ all_leads_url }}{% else %}{{ my_leads_url }}{% endif %}?{{ i.qs|urlencode:"=&" }}{% endif %}">{{ i.cta }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="card-empty compact">{% icon 'circle-check' 'icon-lg' %}<p>No stale leads or pending documents. Overdue follow-ups are listed above.</p></div>
+      {% endif %}
+    </section>
+
+    {# --------------------------------------------------------- Lead sources #}
+    <section class="card dc-sources" aria-labelledby="h-sources">
+      <div class="card-head"><div><h2 id="h-sources">Lead sources</h2><p>Leads created in the {{ period.label|lower }}</p></div></div>
+      {% if sources %}
+      <div class="donut-wrap">
+        <div class="donut"><canvas id="sourcesChart" aria-label="Lead sources doughnut chart" role="img"></canvas>
+          <div class="donut-center"><strong>{{ sources_total|intcomma_in }}</strong><span>leads</span></div></div>
+        <ul class="legend" id="sourcesLegend">
+          {% for s in sources %}<li title="{{ s.label }}: {{ s.count }} leads"><i class="sw" data-i="{{ forloop.counter0 }}"></i><span class="lg-name">{{ s.label }}</span><span class="lg-n">{{ s.count }}</span><span class="lg-val">{{ s.pct|floatformat:"-1" }}%</span></li>{% endfor %}
+        </ul>
+      </div>
+      <table class="sr-only"><caption>Lead sources</caption><thead><tr><th>Source</th><th>Leads</th></tr></thead><tbody>{% for s in sources %}<tr><td>{{ s.label }}</td><td>{{ s.count }}</td></tr>{% endfor %}</tbody></table>
+      {% else %}
+      <div class="card-empty">{% icon 'chart-pie' 'icon-lg' %}<p>No leads were created in this period, so there is no source mix to show.</p></div>
+      {% endif %}
+    </section>
+
+    {# ------------------------------------------------------------ Quick actions #}
+    <section class="card dc-quick" aria-labelledby="h-quick">
+      <div class="card-head"><div><h2 id="h-quick">Quick actions</h2></div></div>
+      <div class="quick">
+        <a href="{% if is_admin_view %}{{ all_leads_url }}{% else %}{{ my_leads_url }}{% endif %}"><span class="q-icon">{% icon 'users' %}</span><b>Leads</b></a>
+        <a href="{% url 'contacts' %}"><span class="q-icon">{% icon 'contact-round' %}</span><b>Contacts</b></a>
+        <a href="{% url 'calling_dashboard' %}"><span class="q-icon">{% icon 'phone-call' %}</span><b>Calling</b></a>
+        {% if is_admin_view %}<a href="{% url 'import_new' %}"><span class="q-icon">{% icon 'file-up' %}</span><b>Import data</b></a>
+        {% else %}<a href="{% url 'followups' %}"><span class="q-icon">{% icon 'calendar-clock' %}</span><b>Follow-ups</b></a>{% endif %}
+      </div>
+    </section>
+
+    {# ---------------------------------------------------------- Recent activity #}
+    <section class="card dc-activity" aria-labelledby="h-activity">
+      <div class="card-head"><div><h2 id="h-activity">Recent activity</h2><p>Latest updates on leads</p></div></div>
+      {% if recent_activity %}
+      <ul class="feed">
+        {% for a in recent_activity %}
+        <li><i class="feed-dot"></i>
+          <div><p>{{ a.message }}</p>
+            <small><a class="link" href="{% url 'lead_detail' a.lead_id %}">{{ a.lead.display_id }}</a> · {{ a.actor_name|default:"System" }} · {{ a.created_at|timesince }} ago</small></div></li>
+        {% endfor %}
+      </ul>
+      {% else %}<div class="card-empty compact">{% icon 'history' 'icon-lg' %}<p>Activity on leads will appear here.</p></div>{% endif %}
+    </section>
+  </div>
+</div>
+
+{% if is_admin_view %}
+<div class="dash-band">
+  <section class="card flush" aria-labelledby="h-snap2">
+    <div class="card-head padded"><div><h2 id="h-snap2">Operations snapshot</h2><p>Contacts, documents, transfers and calling at a glance</p></div></div>
+    <dl class="snapshot wide">{% for s in snapshot %}<div><dt>{{ s.label }}</dt><dd>{{ s.value|intcomma_in }}</dd></div>{% endfor %}</dl>
+  </section>
+</div>
+
+<div class="dash-band two">
+  <section class="card flush" aria-labelledby="h-imp">
+    <div class="card-head padded"><div><h2 id="h-imp">Recent imports</h2></div><a href="{% url 'import_list' %}" class="link">All imports</a></div>
+    <div class="widget-body" data-widget-url="{% url 'dashboard_widget' 'recent_imports' %}" data-widget-state="idle">
+      <div class="skeleton-rows" aria-hidden="true"><i></i><i></i><i></i></div>
+      <noscript><p class="muted padded">Open <a class="link" href="{% url 'import_list' %}">the full list</a>.</p></noscript>
+    </div>
+  </section>
+  <section class="card flush" aria-labelledby="h-trf">
+    <div class="card-head padded"><div><h2 id="h-trf">Recent transfers</h2></div></div>
+    <div class="widget-body" data-widget-url="{% url 'dashboard_widget' 'recent_transfers' %}" data-widget-state="idle">
+      <div class="skeleton-rows" aria-hidden="true"><i></i><i></i><i></i></div>
+      <noscript><p class="muted padded">Recent transfers need JavaScript.</p></noscript>
+    </div>
+  </section>
+</div>
+{% endif %}
+
+{{ chart_data|json_script:"dashboard-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<span id="chartLoader" hidden data-src="{% static 'vendor/chartjs/chart.umd.js' %}"></span>
+<script src="{% static 'js/lazy_widgets.js' %}" defer></script>
+<script src="{% static 'js/dashboard.js' %}" defer></script>
+{% endblock %}

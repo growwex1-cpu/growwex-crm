@@ -1,0 +1,10 @@
+{% extends "quick_add/embed.html" %}
+{% block content %}
+<div class="qa-done" data-qa-done>
+  <p class="qa-tick" aria-hidden="true">&#10003;</p>
+  <h2 tabindex="-1">{% if kind == "lead" %}Lead saved{% else %}Contact saved{% endif %}</h2>
+  <a class="btn-primary qa-btn" href="{{ record_url }}" target="_top">View {{ kind }}</a>
+  <button type="button" class="btn-secondary qa-btn" data-qa-again>Add another</button>
+  <button type="button" class="btn-secondary qa-btn" data-qa-finish>Done</button>
+</div>
+{% endblock %}

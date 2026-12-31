@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Operations · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Operations</h1>
+  <p>Health of this server, what looks wrong, and what an admin may do about it. Request metrics are per worker process; audit-log events, mitigations and the kill switch are shared by all instances. Snapshot taken {{ snapshot_age }} s ago.</p></div>
+
+{% if kill_switch %}<div class="alert alert-error"><strong>Kill switch is ON.</strong> No automatic mitigation, request deferral, circuit breaking or retry budgeting is active{% if kill_switch_env %} (set by the OPS_KILL_SWITCH environment variable; it can only be cleared in the deployment settings){% endif %}. Measurement continues.</div>{% endif %}
+{% for e in escalations %}<div class="alert alert-error"><strong>Needs attention:</strong> {{ e.summary }} <span class="muted">({{ e.created_at|date:"d M H:i" }})</span></div>{% endfor %}
+
+<div class="panel"><div class="panel-body">
+  <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="run"><button class="btn-primary btn-sm">Run diagnostics now</button></form>
+  {% if not kill_switch_env %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="kill_switch"><input type="hidden" name="state" value="{% if kill_switch %}off{% else %}on{% endif %}"><button class="btn-secondary btn-sm">{% if kill_switch %}Turn autonomous operations back ON{% else %}Kill switch: turn autonomous operations OFF{% endif %}</button></form>{% endif %}
+  <p class="muted" style="margin-top:10px;">
+    Automatic analysis: <span class="badge {% if settings_view.OPS_AUTO_ANALYZE %}info{% endif %}">{% if settings_view.OPS_AUTO_ANALYZE %}on{% else %}off{% endif %}</span>
+    Automatic mitigation: <span class="badge {% if settings_view.OPS_AUTO_MITIGATION %}info{% endif %}">{% if settings_view.OPS_AUTO_MITIGATION %}on{% else %}off{% endif %}</span>
+    AI advice: <span class="badge {% if ai_configured %}info{% endif %}">{% if ai_configured %}advisory only{% else %}off{% endif %}</span>
+    Admission control: <span class="badge">{% if settings_view.OPS_ADMISSION_CONTROL %}on{% else %}off{% endif %}</span>
+  </p>
+</div></div>
+
+<div class="stat-grid">
+  <div class="stat-card"><div class="stat-label">Problems detected</div><div class="stat-value">{{ critical_count }} critical · {{ warning_count }} warning</div><div class="stat-sub">{% if findings %}see Detected problems below{% else %}nothing needs attention{% endif %}</div></div>
+  <div class="stat-card"><div class="stat-label">Response time p95</div><div class="stat-value">{% if snap.requests.p95_ms is not None %}{{ snap.requests.p95_ms }} ms{% else %}–{% endif %}</div><div class="stat-sub">{{ snap.requests.count }} requests in {{ snap.requests.window_seconds }} s · p50 {% if snap.requests.p50_ms is not None %}{{ snap.requests.p50_ms }} ms{% else %}–{% endif %}</div></div>
+  <div class="stat-card"><div class="stat-label">Server errors (5xx)</div><div class="stat-value">{{ error_pct }}%</div><div class="stat-sub">avg {{ snap.requests.avg_queries }} queries / request</div></div>
+  <div class="stat-card"><div class="stat-label">Database</div><div class="stat-value">{% if snap.db.ok %}{{ snap.db.latency_ms }} ms{% else %}down{% endif %}</div><div class="stat-sub">{{ db_share_pct }}% of request time spent in the database</div></div>
+</div>
+
+<div class="two-col">
+<div class="stack">
+<div class="panel"><div class="panel-header"><h2>Detected problems</h2></div><div class="panel-body">
+  {% for f in findings %}
+    <div class="alert {% if f.severity == 'critical' %}alert-error{% elif f.severity == 'warning' %}alert-warning{% else %}alert-info{% endif %}">
+      <strong>{{ f.title }}</strong> <span class="badge {% if f.severity == 'critical' %}bad{% elif f.severity == 'warning' %}warn{% else %}info{% endif %}">{{ f.severity }}</span><br>
+      {{ f.recommendation }}
+      {% if f.evidence %}<div class="muted" style="margin-top:6px;">Evidence: {% for k, v in f.evidence.items %}{{ k }}={{ v }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+    </div>
+  {% empty %}<p class="muted">Nothing needs attention right now.</p>{% endfor %}
+</div></div>
+
+<div class="panel"><div class="panel-header"><h2>Requests, slow queries and N+1 suspects</h2></div><div class="panel-body">
+  {% if snap.requests.routes %}<div class="table-scroll"><table class="data-table"><thead><tr><th>Route</th><th>Requests</th><th>p95 ms</th><th>Avg queries</th><th>5xx</th></tr></thead><tbody>
+    {% for r in snap.requests.routes %}<tr><td>{{ r.route }}</td><td>{{ r.count }}</td><td>{{ r.p95_ms }}</td><td>{{ r.avg_queries }}</td><td>{{ r.errors }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">No requests recorded by this worker in the current window.</p>{% endif %}
+  <h3 style="margin-top:18px;">Costliest SQL shapes (sampled)</h3>
+  {% if snap.queries.top %}<div class="table-scroll"><table class="data-table"><thead><tr><th>Shape</th><th>Count</th><th>Total ms</th><th>Route</th></tr></thead><tbody>
+    {% for q in snap.queries.top %}<tr><td><code class="mono">{{ q.shape }}</code></td><td>{{ q.count }}</td><td>{{ q.total_ms }}</td><td>{{ q.worst_route }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">No sampled queries yet.</p>{% endif %}
+  <h3 style="margin-top:18px;">Possible N+1 patterns</h3>
+  {% if snap.queries.nplus1 %}<div class="table-scroll"><table class="data-table"><thead><tr><th>Route</th><th>Repeats in one request</th><th>Shape</th></tr></thead><tbody>
+    {% for q in snap.queries.nplus1 %}<tr><td>{{ q.route }}</td><td>{{ q.repeats }}</td><td><code class="mono">{{ q.shape }}</code></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">None detected.</p>{% endif %}
+</div></div>
+
+<div class="panel"><div class="panel-header"><h2>Queues and synchronisation</h2></div><div class="panel-body">
+  <div class="table-scroll"><table class="data-table"><thead><tr><th>Queue</th><th>Value</th><th>Status</th><th>Note</th></tr></thead><tbody>
+    {% for label, value, tone, hint in queue_rows %}<tr><td>{{ label }}</td><td>{{ value }}</td><td><span class="badge {{ tone }}">{{ tone }}</span></td><td class="muted">{{ hint }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <h3 style="margin-top:18px;">n8n integration (circuit breaker)</h3>
+  {% for name, st in integrations.items %}<p><strong>{{ name }}</strong> (carries Google Sheets and WhatsApp automation too):
+    {% if st.state == 'open' %}<span class="badge bad">paused</span> retry in {{ st.retry_in_s|floatformat:0 }} s, open {{ st.open_for_s|floatformat:0 }} s, last error {{ st.last_error }}. Events wait safely in the durable queue.
+      <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="circuit_reset"><input type="hidden" name="name" value="{{ name }}"><button class="btn-secondary btn-sm">Reset circuit</button></form>
+    {% else %}<span class="badge ok">closed</span> consecutive failures: {{ st.failures }}{% endif %}{% if st.p95_s %} · p95 {{ st.p95_s|floatformat:1 }} s{% endif %}</p>{% endfor %}
+</div></div>
+
+<div class="panel"><div class="panel-header"><h2>Autonomous actions</h2></div><div class="panel-body">
+  <p class="muted">Only the actions below can ever be applied. Each is time-limited and expires by itself, is audited, needs {{ settings_view.OPS_CONFIRMATIONS }} agreeing diagnostic runs before it starts automatically, and has a cooldown of {{ settings_view.OPS_MITIGATION_COOLDOWN_SECONDS }} s and a limit of {{ settings_view.OPS_MITIGATION_MAX_PER_DAY }} per day.</p>
+  {% for m in mitigations %}
+    <p><strong>{{ m.label }}</strong> <span class="badge {% if m.active %}warn{% endif %}">{% if m.active %}active ({{ m.origin }}){% else %}not active{% endif %}</span><br>{{ m.effect }}<br>
+    {% if m.active %}
+      <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="rollback"><input type="hidden" name="action" value="{{ m.name }}"><button class="btn-secondary btn-sm">Roll back now</button></form>
+    {% else %}
+      <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="apply"><input type="hidden" name="action" value="{{ m.name }}"><button class="btn-secondary btn-sm">Apply manually for {{ mitigation_seconds }} s</button></form>
+    {% endif %}</p>
+  {% endfor %}
+  <p class="muted">Never automated (need a person and your normal pipeline): {{ not_automatable|join:", " }}.</p>
+  <h3 style="margin-top:18px;">Action history</h3>
+  <div class="table-scroll"><table class="data-table"><thead><tr><th>When</th><th>Who</th><th>Event</th></tr></thead><tbody>
+    {% for e in action_history %}<tr><td class="nowrap">{{ e.created_at|date:"d M H:i" }}</td><td>{{ e.actor_name|default:"System" }}</td><td>{{ e.summary }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="muted">No autonomous actions yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+
+<div class="panel"><div class="panel-header"><h2>Operating policy</h2></div><div class="panel-body">
+  <p class="muted">A bounded rule-based feedback controller, not machine learning. Each change is one step, rate-limited and logged with its reason.</p>
+  <p>Version <strong>{{ policy.version }}</strong>: report-cache multiplier {{ policy.ttl_multiplier }}, heavy requests admitted 1 in {{ policy.shed_admit_every }} while deferring.</p>
+  <div class="table-scroll"><table class="data-table"><thead><tr><th>Version</th><th>When</th><th>Change</th><th></th></tr></thead><tbody>
+    {% for h in policy_history %}<tr><td>v{{ h.details.version }}</td><td class="nowrap">{{ h.created_at|date:"d M H:i" }}</td><td>{{ h.summary }}</td>
+      <td><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="policy_rollback"><input type="hidden" name="version" value="{{ h.details.version }}"><button class="btn-secondary btn-sm">Restore</button></form></td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">Defaults in use (no changes yet).</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+</div>
+
+<div class="stack">
+<div class="panel"><div class="panel-header"><h2>Server resources</h2></div><div class="panel-body">
+  {% if gauges.cpu_pct is not None %}<p>CPU load <span class="badge {{ tones.cpu }}">{{ gauges.cpu_pct|floatformat:0 }}% of cores</span></p><div class="progress"><span style="width:{{ gauges.cpu_pct|floatformat:0 }}%"></span></div>{% endif %}
+  {% if gauges.mem_used_pct is not None %}<p style="margin-top:12px;">Memory used <span class="badge {{ tones.mem }}">{{ gauges.mem_used_pct|floatformat:0 }}%</span></p><div class="progress"><span style="width:{{ gauges.mem_used_pct|floatformat:0 }}%"></span></div>{% endif %}
+  {% if gauges.disk_used_pct is not None %}<p style="margin-top:12px;">Disk used <span class="badge {{ tones.disk }}">{{ gauges.disk_used_pct|floatformat:0 }}%</span></p><div class="progress"><span style="width:{{ gauges.disk_used_pct|floatformat:0 }}%"></span></div>{% endif %}
+  {% if not gauges %}<p class="muted">Resource readings are not available on this platform.</p>{% endif %}
+  <dl class="kv-grid" style="margin-top:14px;">{% for k, v in snap.resources.items %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
+</div></div>
+
+<div class="panel"><div class="panel-header"><h2>Database</h2></div><div class="panel-body">
+  <p>Status: {% if snap.db.ok %}<span class="badge ok">ok</span> {{ snap.db.latency_ms }} ms{% else %}<span class="badge bad">not answering</span>{% endif %}</p>
+  {% if snap.pg %}<p>Connections: {{ snap.pg.connections }} of {{ snap.pg.max_connections }}{% if pg_conn_pct is not None %} ({{ pg_conn_pct }}%){% endif %} · lock waits {{ snap.pg.lock_waits }} · longest transaction {{ snap.pg.longest_txn_s }} s</p>
+  {% else %}<p class="muted">Connection statistics are only available on PostgreSQL.</p>{% endif %}
+</div></div>
+
+<div class="panel"><div class="panel-header"><h2>Cache</h2></div><div class="panel-body">
+  {% if cache_rows %}<div class="table-scroll"><table class="data-table"><thead><tr><th>Namespace</th><th>Hits</th><th>Misses</th><th>Hit rate</th></tr></thead><tbody>
+    {% for r in cache_rows %}<tr><td>{{ r.ns }}</td><td>{{ r.hits }}</td><td>{{ r.misses }}</td><td>{{ r.pct }}%</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">No cache lookups yet in this process.</p>{% endif %}
+  <p class="muted" style="margin-top:8px;">Heavy requests deferred by admission control: {{ snap.workload.deferred_total|default:0 }}</p>
+</div></div>
+
+<div class="panel"><div class="panel-header"><h2>AI advisor</h2></div><div class="panel-body">
+  <p class="muted">Advisory only: text is stored for people to read and is never executed or parsed into actions.</p>
+  {% for e in ai_events %}<p><span class="muted">{{ e.created_at|date:"d M H:i" }}</span> · {{ e.summary }}{% if e.action == 'ops_ai_advice' %}<br>{{ e.details.advice|linebreaksbr }}{% endif %}</p>
+  {% empty %}<p class="muted">{% if ai_configured %}No advice recorded yet.{% else %}AI advice is off.{% endif %}</p>{% endfor %}
+</div></div>
+
+<div class="panel"><div class="panel-header"><h2>Recent diagnostic events</h2></div><div class="panel-body">
+  {% for e in diagnostic_events %}<p><span class="muted">{{ e.created_at|date:"d M H:i" }}</span> · {{ e.summary }}</p>
+  {% empty %}<p class="muted">No events yet.</p>{% endfor %}
+</div></div>
+</div>
+</div>
+{% endblock %}

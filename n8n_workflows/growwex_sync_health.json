@@ -1,0 +1,227 @@
+{
+  "name": "Growwex - Sync Health Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000001",
+      "name": "Every 30 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://CHANGE-ME.example.com/api/automation/sync-health/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000002",
+      "name": "Get Sync Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE",
+          "name": "Growwex CRM API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c3000001-0000-4000-8000-000000000003-c",
+              "leftValue": "={{ $json.needs_alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c3000001-0000-4000-8000-000000000003",
+      "name": "Needs Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        448,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');\nconst d = $input.first().json;\nif (!d || d.ok !== true) throw new Error('sync-health returned an error: ' + JSON.stringify(d).slice(0, 300));\nconst rows = (d.sample || []).map((r) => `<tr><td style=\"padding:6px;border-bottom:1px solid #eee;\">${esc(r.lead_reference_id)}</td><td style=\"padding:6px;border-bottom:1px solid #eee;\">${esc(r.attempts)}</td><td style=\"padding:6px;border-bottom:1px solid #eee;\">${esc(r.last_error)}</td></tr>`).join('');\nreturn [{ json: { ack_key: d.ack_key, kind: d.kind, subject: `CRM -> Google Sheets sync needs attention (${d.failed} failed, ${d.stuck_pending} stuck)`,\n  html: `<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:640px;\"><p><strong>${d.failed}</strong> lead sync event(s) have FAILED and <strong>${d.stuck_pending}</strong> are stuck pending.</p><p>Open CRM &gt; Operations to retry them, and check that the Lead Sync workflow is active.</p>${rows ? `<table style=\"width:100%;border-collapse:collapse;font-size:13px;\"><tr style=\"background:#f3f4f6;text-align:left;\"><th style=\"padding:6px;\">Lead</th><th style=\"padding:6px;\">Attempts</th><th style=\"padding:6px;\">Last error</th></tr>${rows}</table>` : ''}</div>` } }];"
+      },
+      "id": "c3000001-0000-4000-8000-000000000004",
+      "name": "Build Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "Kotamoney1@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000005",
+      "name": "Send Alert (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        120
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "rrrpFZKN3TuAAzdC",
+          "name": "Gmail account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://CHANGE-ME.example.com/api/automation/ack/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ack_key: $('Build Alert').first().json.ack_key, kind: $('Build Alert').first().json.kind }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000006",
+      "name": "Mark Alert Sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE",
+          "name": "Growwex CRM API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Every 30 minutes": {
+      "main": [
+        [
+          {
+            "node": "Get Sync Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Sync Health": {
+      "main": [
+        [
+          {
+            "node": "Needs Alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Alert?": {
+      "main": [
+        [
+          {
+            "node": "Build Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Alert (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Alert (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Mark Alert Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,8 @@
+................................../home/claude/work/crm/tests_standalone/test_migration_0029_logic.py:118: ResourceWarning: unclosed file <_io.TextIOWrapper name='/home/claude/work/crm/tests_standalone/../crm/migrations/0029_seed_requirements_backfill.py' mode='r' encoding='utf-8'>
+  src = open(os.path.join(ROOT, "crm/migrations/0029_seed_requirements_backfill.py")).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...
+----------------------------------------------------------------------
+Ran 37 tests in 0.040s
+
+OK

@@ -1,0 +1,55 @@
+{# Settings > Integrations > n8n Automation. Webhook URLs are never rendered here, only a masked form. #}
+<h2 style="margin-top:0;">Integrations</h2>
+<div class="wh-head">
+  <div>
+    <h3 class="wh-title">n8n Automation</h3>
+    <p class="help-text wh-intro">Each workflow below has its own webhook. Paste the <strong>production</strong> URL from the n8n Webhook node (https). URLs are stored securely, shown masked, and visible to administrators only.</p>
+  </div>
+  <details class="wh-add">
+    <summary class="btn-primary btn-inline">Add New Workflow</summary>
+    <form method="post" action="{% url 'webhook_create' %}" class="wh-add-form">{% csrf_token %}
+      <div class="field-group"><label for="wh-new-name">Workflow name</label><input id="wh-new-name" type="text" name="name" maxlength="120" required placeholder="e.g. Loan Approval Alert"></div>
+      <div class="field-group"><label for="wh-new-key">Workflow key <span class="muted">(optional)</span></label><input id="wh-new-key" type="text" name="key" maxlength="60" pattern="[a-z][a-z0-9_]{2,59}" autocomplete="off" placeholder="loan_approval_alert"><div class="help-text">Unique ID used by automations. Lower-case letters, digits and underscores. Leave blank to create it from the name. It cannot be changed later.</div></div>
+      <div class="field-group"><label for="wh-new-url">Webhook URL</label><input id="wh-new-url" type="text" name="url" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-n8n-instance/webhook/..."></div>
+      <div class="field-group"><label for="wh-new-desc">Description</label><input id="wh-new-desc" type="text" name="description" maxlength="300" placeholder="What does this workflow do?"></div>
+      <label class="wh-switch"><input type="checkbox" name="enabled" checked><span class="wh-slider" aria-hidden="true"></span><span>Enabled</span></label>
+      <div class="wh-actions"><button class="btn-primary btn-inline">Add workflow</button></div>
+    </form>
+  </details>
+</div>
+
+<div class="wh-grid">
+{% for c in webhook_cards %}
+  <section class="wh-card" id="wf-{{ c.key }}" data-wh-card>
+    <header class="wh-card-head">
+      <div class="wh-card-title"><strong>{{ c.name }}</strong><code>{{ c.key }}</code></div>
+      <span class="badge {{ c.status_css }}" data-wh-badge>{{ c.status_label }}</span>
+    </header>
+    {% if c.description %}<p class="help-text wh-desc">{{ c.description }}</p>{% endif %}
+
+    <dl class="wh-meta">
+      <div><dt>Current URL</dt><dd>{% if c.configured %}<span class="wh-masked">{{ c.masked_url }}</span>{% else %}<span class="muted">None</span>{% endif %}<span class="help-text">{{ c.source }}</span></dd></div>
+      <div><dt>Last successful execution</dt><dd>{% if c.row.last_success_at %}{{ c.row.last_success_at|date:"d M Y, H:i" }}{% else %}<span class="muted">Never</span>{% endif %}</dd></div>
+      <div><dt>Last error</dt><dd data-wh-error>{% if c.row.last_error %}{{ c.row.last_error }}<span class="help-text">{{ c.row.last_error_at|date:"d M Y, H:i" }}{% if c.row.last_http_status %} · HTTP {{ c.row.last_http_status }}{% endif %}</span>{% else %}<span class="muted">None</span>{% endif %}</dd></div>
+    </dl>
+
+    <form method="post" action="{% url 'webhook_save' c.key %}" class="wh-form">{% csrf_token %}
+      <div class="field-group"><label for="wh-{{ c.key }}-name">Workflow name</label><input id="wh-{{ c.key }}-name" type="text" name="name" value="{{ c.name }}" maxlength="120" required></div>
+      <div class="field-group"><label for="wh-{{ c.key }}-url">{% if c.configured %}Replace webhook URL{% else %}Webhook URL{% endif %}</label><input id="wh-{{ c.key }}-url" type="text" name="url" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="{% if c.configured %}Leave blank to keep the current URL{% else %}https://your-n8n-instance/webhook/...{% endif %}">{% if c.row.url %}<label class="wh-check"><input type="checkbox" name="clear_url"> Remove the saved URL</label>{% endif %}</div>
+      <div class="field-group"><label for="wh-{{ c.key }}-desc">Description</label><input id="wh-{{ c.key }}-desc" type="text" name="description" value="{{ c.description }}" maxlength="300"></div>
+      <label class="wh-switch"><input type="checkbox" name="enabled" {% if c.enabled %}checked{% endif %} data-wh-switch><span class="wh-slider" aria-hidden="true"></span><span>{% if c.enabled %}Enabled{% else %}Disabled{% endif %}</span></label>
+      <div class="wh-result help-text" data-wh-result role="status" aria-live="polite"></div>
+      <div class="wh-actions">
+        <button class="btn-primary btn-inline">Save</button>
+        <button type="submit" class="btn-secondary btn-inline" formaction="{% url 'webhook_test' c.key %}" data-wh-test>Test Connection</button>
+      </div>
+      <div class="help-text">Save changes before testing: Test Connection uses the saved URL and sends a harmless test event only.</div>
+    </form>
+    {% if not c.is_system %}
+    <form method="post" action="{% url 'webhook_delete' c.key %}" class="wh-delete" data-wh-confirm="Delete this workflow? Automations using it will stop sending.">{% csrf_token %}
+      <button class="btn-secondary btn-inline is-danger">Delete workflow</button>
+    </form>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>

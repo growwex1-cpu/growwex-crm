@@ -1,0 +1,135 @@
+{
+  "name": "Growwex - Error Notifier",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c3000001-0000-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');\n// Storm control: the same workflow + node + message is e-mailed at most once per 15 minutes.\nconst e = $input.first().json;\nconst wf = (e.workflow && e.workflow.name) || 'unknown workflow';\nconst node = (e.execution && e.execution.lastNodeExecuted) || 'unknown node';\nconst msg = String((e.execution && e.execution.error && e.execution.error.message) || 'unknown error').slice(0, 600);\nconst key = wf + '|' + node + '|' + msg.slice(0, 120);\nconst st = $getWorkflowStaticData('global');\nst.sent = st.sent || {};\nconst now = Date.now();\nfor (const k of Object.keys(st.sent)) if (now - st.sent[k] > 15 * 60 * 1000) delete st.sent[k];\nif (st.sent[key]) return [{ json: { send: false } }];\nst.sent[key] = now;\nreturn [{ json: { send: true, subject: `n8n workflow failed: ${wf}`,\n  html: `<div style=\"font-family:Arial,Helvetica,sans-serif;\"><p><strong>${esc(wf)}</strong> failed at <strong>${esc(node)}</strong>.</p><p style=\"background:#fef2f2;padding:10px;border-radius:6px;\">${esc(msg)}</p><p>Execution: ${esc((e.execution && e.execution.id) || '')}${e.execution && e.execution.url ? ' - <a href=\"' + esc(e.execution.url) + '\">open</a>' : ''}</p></div>` } }];"
+      },
+      "id": "c3000001-0000-4000-8000-000000000002",
+      "name": "Format & De-duplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c3000001-0000-4000-8000-000000000003-c",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c3000001-0000-4000-8000-000000000003",
+      "name": "Send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        448,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "Kotamoney1@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c3000001-0000-4000-8000-000000000004",
+      "name": "E-mail Admin",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        120
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "rrrpFZKN3TuAAzdC",
+          "name": "Gmail account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format & De-duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format & De-duplicate": {
+      "main": [
+        [
+          {
+            "node": "Send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send?": {
+      "main": [
+        [
+          {
+            "node": "E-mail Admin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

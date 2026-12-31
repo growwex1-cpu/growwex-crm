@@ -1,0 +1,31 @@
+{% extends "platform/base.html" %}
+{% load money %}
+{% block pf_title %}Invoices{% endblock %}
+{% block pf_content %}
+<div class="inv-head"><h1>Invoices{% if customer %} · {{ customer.name }}{% endif %}</h1>
+  <div class="inv-actions"><a class="pf-btn ghost" href="{% url 'platform:invoice_customers' %}">Customers</a><a class="pf-btn ghost" href="{% url 'platform:invoice_settings' %}">Invoice details</a><a class="pf-btn" href="{% url 'platform:invoice_new' %}">New invoice</a></div></div>
+<div class="pf-cards">
+  <div class="pf-card"><small>Billed</small><h2>₹{{ billed|inr }}</h2></div>
+  <div class="pf-card"><small>Received</small><h2>₹{{ received|inr }}</h2></div>
+  <div class="pf-card"><small>Outstanding</small><h2>₹{{ outstanding|inr }}</h2></div>
+</div>
+<form method="get" class="inv-filters">
+  <input type="search" name="q" value="{{ params.q }}" placeholder="Number, customer, email or phone" aria-label="Search invoices">
+  <select name="status" aria-label="Payment status">
+    <option value="">All statuses</option>
+    {% for v, l in statuses %}<option value="{{ v }}"{% if params.status == v %} selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select>
+  {% if customer %}<input type="hidden" name="customer" value="{{ customer.pk }}">{% endif %}
+  <button class="pf-btn" type="submit">Apply</button>
+</form>
+<div class="pf-scroll"><table class="pf-table">
+  <thead><tr><th>Number</th><th>Customer</th><th>Date</th><th>Due</th><th>Total</th><th>Balance</th><th>Status</th></tr></thead>
+  <tbody>{% for i in page %}<tr>
+    <td><a href="{% url 'platform:invoice_detail' i.pk %}">{{ i.number }}</a></td>
+    <td><a href="?customer={{ i.customer_id }}">{{ i.customer.name }}</a></td>
+    <td>{{ i.issue_date|date:"d M Y" }}</td><td>{{ i.due_date|date:"d M Y" }}</td>
+    <td>₹{{ i.total|inr }}</td><td>₹{{ i.balance|inr }}</td><td><span class="inv-status is-{{ i.status }}">{{ i.status_label }}</span></td>
+  </tr>{% empty %}<tr><td colspan="7">No invoices found.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "invoices/_pager.html" %}
+{% endblock %}

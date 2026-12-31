@@ -1,0 +1,8 @@
+{% load static ui %}
+{% if recent_imports %}
+<div class="table-scroll"><table class="data-table">
+  <thead><tr><th>Batch</th><th>File</th><th>Imported</th><th>Status</th></tr></thead>
+  <tbody>{% for b in recent_imports %}
+    <tr><td class="mono"><a class="link" href="{% url 'import_detail' b.pk %}">{{ b.code }}</a></td><td>{{ b.file_name|truncatechars:28 }}</td><td>{{ b.imported_count }}</td><td><span class="badge {% if b.status == 'completed' %}ok{% elif b.status == 'failed' %}bad{% endif %}">{{ b.get_status_display }}</span></td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="card-empty compact">{% icon 'file-up' 'icon-lg' %}<p>No imports yet.</p></div>{% endif %}

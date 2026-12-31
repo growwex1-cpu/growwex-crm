@@ -1,0 +1,54 @@
+# REFERENCE ONLY (named .example so Render does not pick it up automatically). Your web service already exists; adopting a
+# Blueprint can create duplicates. Use it as the exact settings to type into the Render dashboard (docs/QUEUE_AND_BUSY_FIX.md).
+services:
+  - type: web
+    name: growwex-crm                      # keep your existing service; only the Start Command below changes
+    runtime: python
+    buildCommand: ./build.sh
+    startCommand: gunicorn kota_money.wsgi:application --workers 2 --threads 4 --timeout 60 --graceful-timeout 30 --max-requests 1000 --max-requests-jitter 100 --access-logfile -
+    healthCheckPath: /healthz/
+    # Variables to set in the dashboard (names only; values are secrets). Then run: python manage.py preflight
+    #   DJANGO_SECRET_KEY, DATABASE_URL, PYTHON_VERSION=3.12.3, PUBLIC_BASE_URL, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS
+    #   MFA_ENCRYPTION_KEYS, WEBAUTHN_RP_ID, WEBAUTHN_ALLOWED_ORIGINS, AUTH_THROTTLE_TRUSTED_PROXIES=1
+    #   EMAIL_HOST, EMAIL_PORT, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, DEFAULT_FROM_EMAIL
+    #   N8N_LEAD_WEBHOOK_URL, N8N_LEAD_UPDATE_WEBHOOK_URL, N8N_LEAD_WEBHOOK_KEY, N8N_AUTH_EMAIL_WEBHOOK_URL,
+    #   N8N_WEBHOOK_KEY, N8N_WEBHOOK_SECRET
+    #   FILE_STORAGE_BACKEND=s3 (+ AWS_* variables), or a persistent disk with MEDIA_ROOT
+    #   Optional: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, RAZORPAY_GST_PERCENT=0
+
+  # NEW: the lead-sync worker (this is what was missing). Paid instance type: Render has no free background workers.
+  - type: worker
+    name: growwex-lead-sync-worker
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py process_lead_sync --loop --interval 15
+    envVars:                                # SAME values as the web service (use an Environment Group to share them)
+      - key: DATABASE_URL
+        sync: false
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: N8N_LEAD_WEBHOOK_URL           # only if you still use the environment variable instead of Settings -> Integrations
+        sync: false
+      - key: PYTHON_VERSION
+        value: 3.12.3                       # match the web service
+
+  # Scheduled jobs (Render "Cron Job" services; same environment group as the web service). Schedules are in UTC.
+  - type: cron
+    name: growwex-auth-email-retry
+    runtime: python
+    schedule: "*/10 * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py retry_auth_emails
+  - type: cron
+    name: growwex-housekeeping
+    runtime: python
+    schedule: "*/15 * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py auto_end_attendance && python manage.py monitor_staff_activity && python manage.py reap_stalled_jobs
+  - type: cron
+    name: growwex-whatsapp-forwards          # only if WhatsApp is connected
+    runtime: python
+    schedule: "* * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py deliver_whatsapp_forwards
+

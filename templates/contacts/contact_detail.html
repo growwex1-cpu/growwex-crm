@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% load static ui smartcalls %}
+{% block title %}{{ contact.name }} · {{ BRAND.product }}{% endblock %}
+{% block content %}
+<div class="page-header with-actions">
+  <div>
+    <h1>{{ contact.name }}</h1>
+    <p><a class="link" href="tel:{{ contact.phone }}">{{ contact.phone }}</a> · <span class="badge {% if contact.status == 'interested' or contact.status == 'converted' %}ok{% elif contact.status == 'not_interested' %}bad{% elif contact.status == 'callback' or contact.status == 'switched_off' or contact.status == 'not_received' %}warn{% endif %}">{{ contact.get_status_display }}</span></p>
+  </div>
+  <div class="page-actions">
+    {% call_buttons "contact" contact %}
+    {% if can_edit %}<a class="btn-secondary" href="{% url 'contact_edit' contact.pk %}">Edit</a>{% endif %}
+    {% if can_edit and contact.status != 'converted' and not leads %}<a class="btn-primary" href="{% url 'lead_create' %}?from_contact={{ contact.pk }}">Convert to lead</a>{% endif %}
+    {% if can_delete %}
+    <form method="post" action="{% url 'contact_delete' contact.pk %}" class="js-confirm"
+          data-confirm-title="Delete contact?"
+          data-confirm-message="Delete {{ contact.name }} permanently? This permanently removes the contact record from the database and cannot be undone. Any linked leads and call history are kept."
+          data-confirm-label="Delete Permanently">
+      {% csrf_token %}
+      <button type="submit" class="btn-danger">Delete</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="two-col"><div class="stack">
+
+  <div class="panel"><div class="panel-header"><h2>Contact Information</h2></div><div class="panel-body"><dl class="kv-grid">
+    <div><dt>Email</dt><dd>{{ contact.email|default:"—" }}</dd></div>
+    <div><dt>City</dt><dd>{{ contact.city|default:"—" }}</dd></div>
+    <div><dt>Source</dt><dd>{{ contact.source|default:"—" }}</dd></div>
+    <div><dt>Created</dt><dd>{{ contact.created_at|date:"d/m/Y" }}</dd></div>
+    <div><dt>Updated</dt><dd>{{ contact.updated_at|date:"d/m/Y" }}</dd></div>
+    <div><dt>Import batch</dt><dd class="mono">{{ contact.import_batch.code|default:"—" }}</dd></div>
+  </dl></div></div>
+
+  <div class="panel"><div class="panel-header"><h2>Address</h2></div><div class="panel-body">
+    <p style="margin:0; white-space:pre-wrap; word-break:break-word;">{{ contact.address|default:"Not provided." }}</p>
+  </div></div>
+
+  <div class="panel"><div class="panel-header"><h2>Work Details</h2></div><div class="panel-body"><dl class="kv-grid">
+    <div><dt>Work Profile</dt><dd>{{ contact.work_profile|default:"—" }}</dd></div>
+    <div><dt>Income</dt><dd>{{ contact.income|default:"—" }}</dd></div>
+    <div><dt>Requirement</dt><dd>{{ contact.requirement|default:"—" }}</dd></div>
+    <div><dt>Amount</dt><dd>{% if contact.loan_amount %}₹{{ contact.loan_amount }}{% else %}—{% endif %}</dd></div>
+  </dl></div></div>
+
+  {% if leads %}
+  <div class="panel"><div class="panel-header"><h2>Lead Information</h2></div><div class="panel-body">
+    {% for l in leads %}<a class="link mono" href="{% url 'lead_detail' l.pk %}" style="margin-right:10px;">{{ l.display_id }}</a>{% endfor %}
+  </div></div>
+  {% endif %}
+
+  {% if contact.extra_data %}
+  <div class="panel"><div class="panel-header"><h2>Additional Information</h2></div><div class="panel-body">
+    <dl class="kv-grid">
+      {% for key, value in contact.extra_data.items %}
+      <div><dt>{{ key }}</dt><dd style="word-break:break-word;">{{ value|default:"—" }}</dd></div>
+      {% endfor %}
+    </dl>
+    <p class="help-text" style="margin-top:10px;">Preserved from the original imported spreadsheet — everything from the file is kept, even columns without a dedicated CRM field.</p>
+  </div></div>
+  {% endif %}
+
+  {% if contact.notes %}
+  <div class="panel"><div class="panel-header"><h2>Notes</h2></div><div class="panel-body">
+    <p style="margin:0; white-space:pre-wrap; word-break:break-word;">{{ contact.notes }}</p>
+  </div></div>
+  {% endif %}
+
+  {% url 'contact_lazy_panel' contact.pk 'history' as u_hist %}{% include "partials/lazy_panel.html" with url=u_hist title="Assignment history" %}
+
+</div><div class="stack">
+
+  <div class="panel"><div class="panel-header"><h2>Assignment</h2></div><div class="panel-body">
+    <dl class="kv-grid" style="grid-template-columns: minmax(0, 1fr);">
+      <div><dt>Reference By</dt><dd>{% if contact.reference_by %}{{ contact.reference_by.get_full_name|default:contact.reference_by.username }}{% else %}—{% endif %}</dd></div>
+      <div><dt>Current Assigned To Staff</dt><dd>{% if contact.current_assigned_to %}{{ contact.current_assigned_to.get_full_name|default:contact.current_assigned_to.username }}{% else %}Unassigned{% endif %}</dd></div>
+    </dl>
+    {% if is_admin_view %}
+    <form method="post" action="{% url 'contact_action' contact.pk %}" style="margin-top:14px;">{% csrf_token %}<input type="hidden" name="action" value="assign">
+      <div class="field-group"><label>Reassign to</label><select name="to_user">{% for s in staff_members %}<option value="{{ s.id }}">{{ s.get_full_name|default:s.username }}</option>{% endfor %}</select></div>
+      <div class="field-group"><input type="text" name="reason" placeholder="Reason (optional)"></div>
+      <button class="btn-primary btn-sm">Assign</button>
+    </form>
+    {% endif %}
+  </div></div>
+
+  <div class="panel"><div class="panel-header"><h2>Segments</h2>
+    {% if can_manage_segments %}<div class="panel-actions"><button type="button" class="btn-secondary btn-sm" data-toggle-visible="addSegmentForm">+ Add to Segment</button></div>{% endif %}</div>
+    <div class="panel-body">
+      {% for seg in contact.segments.all %}<a href="{% url 'segment_detail' seg.pk %}" class="badge info" style="margin:2px; text-decoration:none;">{{ seg.name }}</a>{% empty %}<span class="muted">Not in any segment yet.</span>{% endfor %}
+      {% if can_manage_segments %}
+      <form id="addSegmentForm" method="post" action="{% url 'segment_add_contact' contact.pk %}" class="inline-form" style="display:none; margin-top:14px;">
+        {% csrf_token %}
+        <div class="field-group"><label>Choose Segment</label><select name="segment_id"><option value="">— choose —</option>{% for seg in all_segments %}<option value="{{ seg.id }}">{{ seg.name }}</option>{% endfor %}</select></div>
+        <div class="field-group"><label>…or Create New Segment</label><input type="text" name="new_segment" placeholder="New segment name"></div>
+        <button class="btn-primary btn-sm">Add</button>
+      </form>
+      <style>#addSegmentForm.is-visible { display: flex !important; }</style>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <div class="panel"><div class="panel-header"><h2>Actions</h2></div><div class="panel-body">
+    <form method="post" action="{% url 'contact_action' contact.pk %}">{% csrf_token %}<input type="hidden" name="action" value="update">
+      <div class="field-group"><label>Status</label><select name="status">{% for k, l in status_choices %}{% if k != 'converted' or contact.status == 'converted' %}<option value="{{ k }}" {% if contact.status == k %}selected{% endif %}>{{ l }}</option>{% endif %}{% endfor %}</select></div>
+      <div class="field-group"><label>Notes</label><textarea name="notes" rows="3">{{ contact.notes }}</textarea></div>
+      <div class="inline-form"><div class="field-group"><label>Next follow-up</label><input type="text" name="next_followup_date" value="{{ contact.next_followup_date|date:'d/m/Y' }}" placeholder="DD/MM/YYYY" class="date-text"></div><div class="field-group"><label>Time</label><input type="time" name="next_followup_time" value="{{ contact.next_followup_time|time:'H:i' }}"></div></div>
+      <div class="field-group" style="margin-top:8px;"><input type="text" name="followup_notes" placeholder="Follow-up notes" value="{{ contact.followup_notes }}"></div>
+      <button class="btn-primary btn-sm">Save</button>
+    </form>
+    <form method="post" action="{% url 'contact_action' contact.pk %}" style="margin-top:10px;">{% csrf_token %}<input type="hidden" name="action" value="log_call"><button class="btn-secondary btn-sm">Log call</button></form>
+    {% if contact|fu_actionable %}
+    <form method="post" action="{% url 'contact_action' contact.pk %}" style="margin-top:10px;" data-once>{% csrf_token %}<input type="hidden" name="action" value="followup_done"><button class="btn-secondary btn-sm">Mark follow-up done</button></form>
+    {% elif contact.followup_status == 'pending' and contact.next_followup_date %}
+    <p class="muted" style="margin-top:10px;">Follow-up is on hold while this contact is {{ contact.get_status_display }}. It returns if the status changes back.</p>
+    {% elif contact.followup_status == 'done' %}
+    <p class="muted" style="margin-top:10px;">Follow-up completed. Set a new date above to schedule another.</p>
+    {% endif %}
+  </div></div>
+  {% endif %}
+
+  {% url 'contact_call_history' contact.pk as u_calls %}{% include "partials/lazy_panel.html" with url=u_calls title="Call history" %}
+  {% url 'contact_lazy_panel' contact.pk 'timeline' as u_tl %}{% include "partials/lazy_panel.html" with url=u_tl title="Activity" %}
+
+</div></div>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/lazy_panels.js' %}" defer></script>{% endblock %}
